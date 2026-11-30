@@ -84,6 +84,17 @@ impl StaticFiles {
         if let Some(contents) = &theme.favicon_svg {
             this.add_builtin("favicon.svg", contents);
         }
+        if theme.uses_default_favicon_svg() {
+            // Give each color its own URL so browsers cache them separately.
+            for (filename, color) in [
+                ("favicon-light.svg", "black"),
+                ("favicon-dark.svg", "white"),
+            ] {
+                let svg =
+                    theme::FAVICON_SVG.replacen("<path ", &format!(r#"<path fill="{color}" "#), 1);
+                this.add_builtin(filename, svg.as_bytes());
+            }
+        }
         this.add_builtin("highlight.css", &theme.highlight_css);
         this.add_builtin("tomorrow-night.css", &theme.tomorrow_night_css);
         this.add_builtin("ayu-highlight.css", &theme.ayu_highlight_css);

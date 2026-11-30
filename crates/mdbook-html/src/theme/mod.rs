@@ -22,7 +22,7 @@ static GENERAL_CSS: &[u8] = include_bytes!("../../front-end/css/general.css");
 static PRINT_CSS: &[u8] = include_bytes!("../../front-end/css/print.css");
 static VARIABLES_CSS: &[u8] = include_bytes!("../../front-end/css/variables.css");
 static FAVICON_PNG: &[u8] = include_bytes!("../../front-end/images/favicon.png");
-static FAVICON_SVG: &[u8] = include_bytes!("../../front-end/images/favicon.svg");
+pub(crate) static FAVICON_SVG: &str = include_str!("../../front-end/images/favicon.svg");
 static JS: &[u8] = include_bytes!("../../front-end/js/book.js");
 static HIGHLIGHT_JS: &[u8] = include_bytes!("../../front-end/js/highlight.js");
 static TOMORROW_NIGHT_CSS: &[u8] = include_bytes!("../../front-end/css/tomorrow-night.css");
@@ -61,6 +61,10 @@ pub struct Theme {
 }
 
 impl Theme {
+    pub(crate) fn uses_default_favicon_svg(&self) -> bool {
+        self.favicon_svg.as_deref() == Some(FAVICON_SVG.as_bytes())
+    }
+
     /// Creates a `Theme` from the given `theme_dir`.
     /// If a file is found in the theme dir, it will override the default version.
     pub fn new<P: AsRef<Path>>(theme_dir: P) -> Self {
@@ -213,7 +217,7 @@ impl Default for Theme {
             fonts_css: None,
             font_files: Vec::new(),
             favicon_png: Some(FAVICON_PNG.to_owned()),
-            favicon_svg: Some(FAVICON_SVG.to_owned()),
+            favicon_svg: Some(FAVICON_SVG.as_bytes().to_owned()),
             js: JS.to_owned(),
             highlight_css: HIGHLIGHT_CSS.to_owned(),
             tomorrow_night_css: TOMORROW_NIGHT_CSS.to_owned(),

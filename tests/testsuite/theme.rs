@@ -42,6 +42,35 @@ This is a modified index.hbs!
     );
 }
 
+#[test]
+fn default_favicon_color_schemes() {
+    BookTest::init(|_| {})
+        .check_file_contains(
+            "book/index.html",
+            r#"data-light-href="favicon-light-[..].svg""#,
+        )
+        .check_file_contains(
+            "book/index.html",
+            r#"data-dark-href="favicon-dark-[..].svg""#,
+        )
+        .check_file_contains("book/favicon-light-*.svg", r#"<path fill="black""#)
+        .check_file_contains("book/favicon-dark-*.svg", r#"<path fill="white""#);
+}
+
+#[test]
+fn custom_favicon_keeps_its_own_svg() {
+    BookTest::init(|bb| {
+        bb.copy_theme(true);
+    })
+    .change_file(
+        "theme/favicon.svg",
+        r#"<svg xmlns="http://www.w3.org/2000/svg"/>"#,
+    )
+    .check_file_contains("book/index.html", r#"rel="icon" href="favicon-[..].svg""#)
+    .check_file_doesnt_contain("book/index.html", "data-light-href")
+    .check_file_doesnt_contain("book/index.html", "data-dark-href");
+}
+
 // After building, what are the default set of fonts?
 #[test]
 fn default_fonts() {

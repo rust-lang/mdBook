@@ -22,11 +22,14 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#ffffff">
 
-        {{#if favicon_svg}}
-        <link rel="icon" href="{{ resource "favicon.svg" }}">
-        {{/if}}
         {{#if favicon_png}}
         <link rel="shortcut icon" href="{{ resource "favicon.png" }}">
+        {{/if}}
+        {{#if favicon_svg}}
+        <link rel="icon" href="{{ resource "favicon.svg" }}"{{#if default_favicon_svg}}
+              id="mdbook-favicon"
+              data-light-href="{{ resource "favicon-light.svg" }}"
+              data-dark-href="{{ resource "favicon-dark.svg" }}"{{/if}}>
         {{/if}}
         <link rel="stylesheet" href="{{ resource "css/variables.css" }}">
         <link rel="stylesheet" href="{{ resource "css/general.css" }}">

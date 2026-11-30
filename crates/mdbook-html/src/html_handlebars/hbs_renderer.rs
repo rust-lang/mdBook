@@ -524,6 +524,10 @@ fn make_data(
     if theme.favicon_svg.is_some() {
         data.insert("favicon_svg".to_owned(), json!("favicon.svg"));
     }
+    data.insert(
+        "default_favicon_svg".to_owned(),
+        json!(theme.uses_default_favicon_svg()),
+    );
     if let Some(ref live_reload_endpoint) = html_config.live_reload_endpoint {
         data.insert(
             "live_reload_endpoint".to_owned(),

@@ -438,11 +438,21 @@ aria-label="Show hidden lines"></button>';
     }
 
     const query = window.matchMedia('(prefers-color-scheme: dark)');
+    const favicon = document.getElementById('mdbook-favicon');
+
+    function updateFavicon() {
+        if (favicon) {
+            favicon.href = query.matches ? favicon.dataset.darkHref : favicon.dataset.lightHref;
+        }
+    }
+
     query.onchange = function() {
+        updateFavicon();
         set_theme(get_theme(), false);
     };
 
     // Set theme.
+    updateFavicon();
     set_theme(get_theme(), false);
 
     themeToggleButton.addEventListener('click', function() {
