@@ -2,6 +2,7 @@
 
 use ignore::gitignore::Gitignore;
 use mdbook_driver::MDBook;
+use notify_debouncer_mini::DebouncedEventBatch;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
 use std::thread::sleep;
@@ -68,17 +69,21 @@ pub fn rebuild_on_change(
 
         let all_events = std::iter::once(first_event).chain(other_events);
 
-        let paths: Vec<_> = all_events
-            .filter_map(|event| match event {
-                Ok(events) => Some(events),
-                Err(error) => {
-                    warn!("error while watching for changes: {error}");
-                    None
+        // A `Rescan` means events were missed, so the book must be rebuilt
+        // even if no changed paths were reported.
+        let mut rescan = false;
+        let mut paths = Vec::new();
+        for event in all_events {
+            match event {
+                Ok(DebouncedEventBatch::Events(events)) => {
+                    paths.extend(events.into_iter().map(|event| event.path));
                 }
-            })
-            .flatten()
-            .map(|event| event.path)
-            .collect();
+                Ok(DebouncedEventBatch::Rescan) => rescan = true,
+                // `DebouncedEventBatch` is `#[non_exhaustive]`.
+                Ok(_) => rescan = true,
+                Err(error) => warn!("error while watching for changes: {error}"),
+            }
+        }
 
         // If we are watching files outside the current repository (via extra-watch-dirs), then they are definitionally
         // ignored by gitignore. So we handle this case by including such files into the watched paths list.
@@ -86,8 +91,12 @@ pub fn rebuild_on_change(
         let mut paths = remove_ignored_files(&book.root, &paths[..]);
         paths.extend(any_external_paths);
 
-        if !paths.is_empty() {
-            info!("Files changed: {paths:?}");
+        if rescan || !paths.is_empty() {
+            if rescan {
+                info!("Filesystem events were missed, rebuilding");
+            } else {
+                info!("Files changed: {paths:?}");
+            }
             match MDBook::load(book_dir) {
                 Ok(mut b) => {
                     update_config(&mut b);
