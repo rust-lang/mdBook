@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "browser-ui-test": "0.25.2",
+    "browser-ui-test": "0.25.3",
     "eslint": "^10.0.0"
   },
   "scripts": {
