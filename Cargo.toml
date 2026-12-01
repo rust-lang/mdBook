@@ -22,7 +22,7 @@ unreachable_pub = "warn"
 edition = "2024"
 license = "MPL-2.0"
 repository = "https://github.com/rust-lang/mdBook"
-rust-version = "1.88.0" # Keep in sync with installation.md and .github/workflows/main.yml
+rust-version = "1.91.0" # Keep in sync with installation.md and .github/workflows/main.yml
 
 [workspace.dependencies]
 anyhow = "1.0.104"
