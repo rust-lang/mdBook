@@ -47,8 +47,8 @@ mdbook-preprocessor = { path = "crates/mdbook-preprocessor", version = "0.5.4" }
 mdbook-renderer = { path = "crates/mdbook-renderer", version = "0.5.4" }
 mdbook-summary = { path = "crates/mdbook-summary", version = "0.5.4" }
 memchr = "2.8.3"
-notify = "8.2.0"
-notify-debouncer-mini = "0.7.0"
+notify = "9.0.0"
+notify-debouncer-mini = "0.8.0"
 opener = "0.9.0"
 pathdiff = "0.2.3"
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] } # Do not update, part of the public api.
