@@ -16,6 +16,14 @@ To make it easier to run, put the path to the binary into your `PATH`.
 
 [releases]: https://github.com/rust-lang/mdBook/releases
 
+## Installing with Homebrew
+
+If you use [Homebrew](https://brew.sh), run the following command to install the CLI tool:
+
+```sh
+brew install mdbook
+```
+
 ## Build from source using Rust
 
 To build the `mdbook` executable from source, you will first need to install Rust and Cargo.
