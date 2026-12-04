@@ -7,10 +7,10 @@ define-function: (
     [theme],
     block {
         store-css: ("#mdbook-theme-list", {"display": theme_list_display})
-        if: (|theme_list_display| != "block", block {
+        if (|theme_list_display| != "block") {
             click: "#mdbook-theme-toggle"
             wait-for-css: ("#mdbook-theme-list", {"display": "block"})
-        })
+        }
         click: "#mdbook-theme-list #mdbook-theme-" + |theme|
         wait-for: "#mdbook-theme-list #mdbook-theme-" + |theme| + ".theme-selected"
     },
