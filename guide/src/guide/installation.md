@@ -16,7 +16,7 @@ To make it easier to run, put the path to the binary into your `PATH`.
 
 [releases]: https://github.com/rust-lang/mdBook/releases
 
-## Installing with Homebrew
+## Installing with Homebrew (Community maintained)
 
 If you use [Homebrew](https://brew.sh), run the following command to install the CLI tool:
 
