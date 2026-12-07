@@ -116,6 +116,8 @@ fn index_chapter(
     let mut breadcrumbs = chapter_tree.chapter.parent_names.clone();
 
     breadcrumbs.push(chapter_tree.chapter.name.clone());
+    let chapter_name = collapse_whitespace(chapter_tree.chapter.name.trim());
+    let mut pushed_heading = false;
 
     let mut traverse = chapter_tree.tree.root().traverse();
 
@@ -139,7 +141,10 @@ fn index_chapter(
                             );
                             heading.clear();
                             body.clear();
-                            breadcrumbs.pop();
+                            if pushed_heading {
+                                breadcrumbs.pop();
+                                pushed_heading = false;
+                            }
                         }
                         section_id = Some(heading_id);
                         in_heading = true;
@@ -177,7 +182,10 @@ fn index_chapter(
                         && level <= max_section_depth
                     {
                         in_heading = false;
-                        breadcrumbs.push(heading.clone());
+                        if collapse_whitespace(heading.trim()) != chapter_name {
+                            breadcrumbs.push(heading.clone());
+                            pushed_heading = true;
+                        }
                     }
                 }
                 _ => {}
