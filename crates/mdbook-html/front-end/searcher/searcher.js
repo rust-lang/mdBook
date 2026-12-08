@@ -64,53 +64,6 @@ window.search = window.search || {};
         }
     }
 
-    // Helper to parse a url into its building blocks.
-    function parseURL(url) {
-        const a = document.createElement('a');
-        a.href = url;
-        return {
-            source: url,
-            protocol: a.protocol.replace(':', ''),
-            host: a.hostname,
-            port: a.port,
-            params: (function() {
-                const ret = {};
-                const seg = a.search.replace(/^\?/, '').split('&');
-                for (const part of seg) {
-                    if (!part) {
-                        continue;
-                    }
-                    const s = part.split('=');
-                    ret[s[0]] = s[1];
-                }
-                return ret;
-            })(),
-            file: (a.pathname.match(/\/([^/?#]+)$/i) || ['', ''])[1],
-            hash: a.hash.replace('#', ''),
-            path: a.pathname.replace(/^([^/])/, '/$1'),
-        };
-    }
-
-    // Helper to recreate a url string from its building blocks.
-    function renderURL(urlobject) {
-        let url = urlobject.protocol + '://' + urlobject.host;
-        if (urlobject.port !== '') {
-            url += ':' + urlobject.port;
-        }
-        url += urlobject.path;
-        let joiner = '?';
-        for (const prop in urlobject.params) {
-            if (Object.prototype.hasOwnProperty.call(urlobject.params, prop)) {
-                url += joiner + prop + '=' + urlobject.params[prop];
-                joiner = '&';
-            }
-        }
-        if (urlobject.hash !== '') {
-            url += '#' + urlobject.hash;
-        }
-        return url;
-    }
-
     // Helper to escape html special chars for displaying the teasers
     const escapeHTML = (function() {
         const MAP = {
@@ -316,19 +269,19 @@ window.search = window.search || {};
     // On reload or browser history backwards/forwards events, parse the url and do search or mark
     function doSearchOrMarkFromUrl() {
         // Check current URL for search request
-        const url = parseURL(window.location.href);
-        if (Object.prototype.hasOwnProperty.call(url.params, URL_SEARCH_PARAM)
-            && url.params[URL_SEARCH_PARAM] !== '') {
+        const url = new URL(window.location.href);
+        const searchParam = url.searchParams.get(URL_SEARCH_PARAM);
+        if (searchParam !== null && searchParam !== '') {
             showSearch(true);
-            searchbar.value = decodeURIComponent(
-                (url.params[URL_SEARCH_PARAM] + '').replace(/\+/g, '%20'));
+            searchbar.value = searchParam;
             searchbarKeyUpHandler(); // -> doSearch()
         } else {
             showSearch(false);
         }
 
-        if (Object.prototype.hasOwnProperty.call(url.params, URL_MARK_PARAM)) {
-            const words = decodeURIComponent(url.params[URL_MARK_PARAM]).split(' ');
+        const markParam = url.searchParams.get(URL_MARK_PARAM);
+        if (markParam !== null && markParam !== '') {
+            const words = markParam.split(' ');
             marker.mark(words, {
                 exclude: mark_exclude,
             });
@@ -496,27 +449,27 @@ window.search = window.search || {};
     // "push_if_new_search_else_replace" and replaces or pushes a new browser history item.
     // "push_if_new_search_else_replace" pushes if there is no `?URL_SEARCH_PARAM=abc` yet.
     function setSearchUrlParameters(searchterm, action) {
-        const url = parseURL(window.location.href);
-        const first_search = !Object.prototype.hasOwnProperty.call(url.params, URL_SEARCH_PARAM);
+        const url = new URL(window.location.href);
+        const first_search = !url.searchParams.has(URL_SEARCH_PARAM);
 
         if (searchterm !== '' || action === 'push_if_new_search_else_replace') {
-            url.params[URL_SEARCH_PARAM] = searchterm;
-            delete url.params[URL_MARK_PARAM];
+            url.searchParams.set(URL_SEARCH_PARAM, searchterm);
+            url.searchParams.delete(URL_MARK_PARAM);
             url.hash = '';
         } else {
-            delete url.params[URL_MARK_PARAM];
-            delete url.params[URL_SEARCH_PARAM];
+            url.searchParams.delete(URL_MARK_PARAM);
+            url.searchParams.delete(URL_SEARCH_PARAM);
         }
         // A new search will also add a new history item, so the user can go back
         // to the page prior to searching. A updated search term will only replace
         // the url.
-        if (action === 'push' || action === 'push_if_new_search_else_replace' && first_search ) {
-            history.pushState({}, document.title, renderURL(url));
+        if (action === 'push' || action === 'push_if_new_search_else_replace' && first_search) {
+            history.pushState({}, document.title, url.href);
         } else if (action === 'replace' ||
             action === 'push_if_new_search_else_replace' &&
             !first_search
         ) {
-            history.replaceState({}, document.title, renderURL(url));
+            history.replaceState({}, document.title, url.href);
         }
     }
 

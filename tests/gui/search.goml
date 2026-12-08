@@ -95,3 +95,120 @@ assert-window-property-false: ({"location": "highlight=kale"}, CONTAINS)
 // search params, and if the query param were not removed, highlights would appear again.
 click: 'main h1 a'
 assert-false: '[data-markjs="true"]'
+
+// Searches containing `#` must be percent-encoded in the URL so reloading/linking works.
+go-to: |DOC_PATH| + "search/index.html"
+call-function: ("open-search", {})
+write: "#blog"
+wait-for-text: ("#mdbook-searchresults-header", "1 search result for '#blog':")
+assert-document-property: ({"URL": "?search=%23blog"}, ENDS_WITH)
+assert: '[href*="highlight=%23blog"]'
+reload:
+wait-for-text: ("#mdbook-searchresults-header", "1 search result for '#blog':")
+assert-text: ("#mdbook-searchbar", "#blog")
+assert-document-property: ({"URL": "?search=%23blog"}, ENDS_WITH)
+
+// `#` inside a search term, as well as `&`, `=`, `+`, `%`, spaces, and Unicode must round-trip.
+go-to: |DOC_PATH| + "search/index.html"
+call-function: ("open-search", {})
+write: "foo#bar"
+wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'foo#bar':")
+assert-document-property: ({"URL": "?search=foo%23bar"}, ENDS_WITH)
+reload:
+wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'foo#bar':")
+assert-text: ("#mdbook-searchbar", "foo#bar")
+
+go-to: |DOC_PATH| + "search/index.html"
+call-function: ("open-search", {})
+write: "a&b=c"
+wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'a&b=c':")
+assert-document-property: ({"URL": "?search=a%26b%3Dc"}, ENDS_WITH)
+reload:
+wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'a&b=c':")
+assert-text: ("#mdbook-searchbar", "a&b=c")
+
+go-to: |DOC_PATH| + "search/index.html"
+call-function: ("open-search", {})
+write: "foo+bar"
+wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'foo+bar':")
+assert-document-property: ({"URL": "?search=foo%2Bbar"}, ENDS_WITH)
+reload:
+wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'foo+bar':")
+assert-text: ("#mdbook-searchbar", "foo+bar")
+
+go-to: |DOC_PATH| + "search/index.html"
+call-function: ("open-search", {})
+write: "100%"
+wait-for-text: ("#mdbook-searchresults-header", "1 search result for '100%':")
+assert-document-property: ({"URL": "?search=100%25"}, ENDS_WITH)
+reload:
+wait-for-text: ("#mdbook-searchresults-header", "1 search result for '100%':")
+assert-text: ("#mdbook-searchbar", "100%")
+
+go-to: |DOC_PATH| + "search/index.html"
+call-function: ("open-search", {})
+write: "refrigerator thunderstorm"
+wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'refrigerator thunderstorm':")
+reload:
+wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'refrigerator thunderstorm':")
+assert-text: ("#mdbook-searchbar", "refrigerator thunderstorm")
+
+// Manually linked `%20`-encoded spaces must also decode properly.
+go-to: |DOC_PATH| + "search/index.html?search=refrigerator%20thunderstorm"
+wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'refrigerator thunderstorm':")
+assert-text: ("#mdbook-searchbar", "refrigerator thunderstorm")
+
+// A bare `#` search term must also round-trip cleanly.
+go-to: |DOC_PATH| + "search/index.html"
+call-function: ("open-search", {})
+write: "#"
+wait-for-text: ("#mdbook-searchresults-header", "No search results for '#'.")
+assert-document-property: ({"URL": "?search=%23"}, ENDS_WITH)
+reload:
+wait-for-text: ("#mdbook-searchresults-header", "No search results for '#'.")
+assert-text: ("#mdbook-searchbar", "#")
+
+// Unicode search terms must round-trip cleanly.
+go-to: |DOC_PATH| + "search/index.html"
+call-function: ("open-search", {})
+write: "日本語"
+press-key: 'ArrowRight'
+wait-for-text: ("#mdbook-searchresults-header", "No search results for '日本語'.")
+assert-document-property: ({"URL": "?search=%E6%97%A5%E6%9C%AC%E8%AA%9E"}, ENDS_WITH)
+reload:
+wait-for-text: ("#mdbook-searchresults-header", "No search results for '日本語'.")
+assert-text: ("#mdbook-searchbar", "日本語")
+
+// Bare `?search#blog` must not turn into `?search=undefined`.
+go-to: |DOC_PATH| + "search/index.html?search#blog"
+assert-css: ("#mdbook-search-wrapper", {"display": "none"})
+assert-document-property-false: ({"URL": "undefined"}, CONTAINS)
+
+// Unrelated query parameters, bare flags, and real `#fragment` anchors must be preserved cleanly.
+go-to: |DOC_PATH| + "search/index.html?foo=bar&flag&search=%23blog"
+wait-for-text: ("#mdbook-searchresults-header", "1 search result for '#blog':")
+assert-document-property: ({"URL": "foo=bar"}, CONTAINS)
+assert-document-property-false: ({"URL": "undefined"}, CONTAINS)
+
+go-to: |DOC_PATH| + "search/index.html?foo=bar&flag&highlight=kale#repeat-on-same-page"
+wait-for: '[data-markjs="true"]'
+click: '[data-markjs="true"]'
+assert-false: '[data-markjs="true"]'
+assert-document-property: ({"URL": "foo=bar"}, CONTAINS)
+assert-document-property: ({"URL": "#repeat-on-same-page"}, ENDS_WITH)
+assert-document-property-false: ({"URL": "highlight="}, CONTAINS)
+assert-document-property-false: ({"URL": "undefined"}, CONTAINS)
+
+// Highlighting a `#`-prefixed term works, and bare `?highlight` does not highlight `undefined`.
+go-to: |DOC_PATH| + "search/index.html?highlight=%23blog"
+wait-for: '[data-markjs="true"]'
+assert-text: ('[data-markjs="true"]', "#blog")
+
+go-to: |DOC_PATH| + "search/index.html?highlight"
+assert-false: '[data-markjs="true"]'
+
+// Malformed percent-encoding must not throw an uncaught URIError.
+go-to: |DOC_PATH| + "search/index.html?search=%E0%A4%A"
+wait-for-css-false: ("#mdbook-search-wrapper", {"display": "none"})
+go-to: |DOC_PATH| + "search/index.html?highlight=%E0%A4%A"
+assert-false: '[data-markjs="true"]'
