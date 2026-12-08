@@ -1,0 +1,4 @@
+go-to: |DOC_PATH| + "blockquote/chapter_1.html"
+
+// all last children of a .blockquote-tag should have the bottom margin, not only <p>
+assert-css: (".blockquote-tag :last-child", {"margin-bottom": "2px"})
