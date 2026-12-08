@@ -126,9 +126,11 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
 
-  check-version-bump:
-    name: Check version bump
+  version-changed:
+    name: Check if mdbook version changed
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.version.outputs.changed }}
     steps:
       - uses: actions/checkout@v7
       - name: Check if mdbook version changed
@@ -146,24 +148,31 @@ jobs:
           if [ "$old" != "$new" ]; then
             echo "changed=true" >> $GITHUB_OUTPUT
           else
-            echo "mdbook version unchanged, skipping cargo-semver-checks"
+            echo "mdbook version unchanged"
             echo "changed=false" >> $GITHUB_OUTPUT
           fi
+
+  check-version-bump:
+    name: Check version bump
+    runs-on: ubuntu-latest
+    needs: version-changed
+    if: needs.version-changed.outputs.changed == 'true'
+    steps:
+      - uses: actions/checkout@v7
       - run: rustup update stable && rustup default stable
-        if: steps.version.outputs.changed == 'true'
       - name: Install cargo-semver-checks
-        if: steps.version.outputs.changed == 'true'
         run: |
           mkdir installed-bins
           curl -Lf https://github.com/obi1kenobi/cargo-semver-checks/releases/download/v0.52.0/cargo-semver-checks-x86_64-unknown-linux-gnu.tar.gz \
             | tar -xz --directory=./installed-bins
           echo `pwd`/installed-bins >> $GITHUB_PATH
       - run: cargo semver-checks --workspace
-        if: steps.version.outputs.changed == 'true'
 
   audit:
     name: Check crates audit
     runs-on: ubuntu-latest
+    needs: version-changed
+    if: needs.version-changed.outputs.changed == 'true'
     steps:
       - uses: actions/checkout@v7
       - name: Install cargo audit
@@ -187,10 +196,11 @@ jobs:
       - gui
       - clippy
       - docs
+      - version-changed
       - check-version-bump
       - audit
     runs-on: ubuntu-latest
     steps:
-      - run: jq --exit-status 'all(.result == "success")' <<< '${{ toJson(needs) }}'
+      - run: jq --exit-status 'all(.result == "success" or .result == "skipped")' <<< '${{ toJson(needs) }}'
       - name: Done
         run: exit 0
