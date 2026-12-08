@@ -337,7 +337,7 @@ dd > p {
 }
 
 /* Remove some excess space from the bottom. */
-.blockquote-tag :last-child {
+.blockquote-tag p:last-child {
     margin-bottom: 2px;
 }
 
