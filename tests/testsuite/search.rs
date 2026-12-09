@@ -38,6 +38,7 @@ fn reasonable_search_index() {
     let includes = get_doc_ref("first/includes.html#includes");
     let summary = get_doc_ref("first/includes.html#summary");
     let no_headers = get_doc_ref("first/no-headers.html");
+    let duplicate_headers = get_doc_ref("first/duplicate-headers.html#duplicate-headers");
     let duplicate_headers_1 = get_doc_ref("first/duplicate-headers.html#header-text-1");
     let heading_attrs_top = get_doc_ref("first/heading-attributes.html#attrs");
     let heading_attrs = get_doc_ref("first/heading-attributes.html#both");
@@ -78,6 +79,10 @@ fn reasonable_search_index() {
     assert_eq!(
         docs[&no_headers]["breadcrumbs"],
         "First Chapter » No Headers"
+    );
+    assert_eq!(
+        docs[&duplicate_headers]["breadcrumbs"],
+        "First Chapter » Duplicate Headers"
     );
     assert_eq!(
         docs[&duplicate_headers_1]["breadcrumbs"],
@@ -166,6 +171,7 @@ fn breadcrumbs_dedup_chapter_name() {
     - [Section1](section1.md)
   - [Intro](diff.md)
   - [Foo  bar](ws.md)
+  - [Café](unicode.md)
 ",
     )
     .change_file(
@@ -186,6 +192,7 @@ fn breadcrumbs_dedup_chapter_name() {
         "src/ws.md",
         "#   Foo   bar  \n\nBody.\n\n## Foo `bar`\n\nInline code.\n\n## Foo *bar*\n\nEmphasis.\n\n## Foo Bar\n\nCase differs.\n",
     )
+    .change_file("src/unicode.md", "# café\n\nUnicode case.\n")
     .build();
 
     let index = read_book_index(&test.dir);
@@ -243,8 +250,6 @@ fn breadcrumbs_dedup_chapter_name() {
     assert_eq!(breadcrumbs_for("ws.html#foo---bar"), "Part1 » Foo bar");
     assert_eq!(breadcrumbs_for("ws.html#foo-bar"), "Part1 » Foo bar");
     assert_eq!(breadcrumbs_for("ws.html#foo-bar-1"), "Part1 » Foo bar");
-    assert_eq!(
-        breadcrumbs_for("ws.html#foo-bar-2"),
-        "Part1 » Foo bar » Foo Bar"
-    );
+    assert_eq!(breadcrumbs_for("ws.html#foo-bar-2"), "Part1 » Foo bar");
+    assert_eq!(breadcrumbs_for("unicode.html#café"), "Part1 » Café");
 }
