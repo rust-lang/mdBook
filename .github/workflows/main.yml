@@ -3,6 +3,8 @@ on:
   pull_request:
   merge_group:
 
+permissions: {}
+
 jobs:
   test:
     runs-on: ${{ matrix.os }}
@@ -51,19 +53,30 @@ jobs:
             rust: 1.91.0
             target: x86_64-unknown-linux-gnu
     name: ${{ matrix.name }}
+    env:
+      TARGET: ${{ matrix.target }}
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
     - name: Install Rust
-      run: bash ci/install-rust.sh ${{ matrix.rust }} ${{ matrix.target }}
+      run: ci/install-rust.sh ${RUST} ${TARGET}
+      shell: bash
+      env:
+        RUST: ${{ matrix.rust }}
     - name: Build and run tests
-      run: cargo test --workspace --locked --target ${{ matrix.target }}
+      run: cargo test --workspace --locked --target ${TARGET}
+      shell: bash
     - name: Test no default
-      run: cargo test --workspace --no-default-features --target ${{ matrix.target }}
+      run: cargo test --workspace --no-default-features --target ${TARGET}
+      shell: bash
 
   aarch64-cross-builds:
     runs-on: ubuntu-26.04
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
     - name: Install Rust
       run: bash ci/install-rust.sh stable aarch64-unknown-linux-musl
     - name: Build
@@ -73,7 +86,9 @@ jobs:
     name: Rustfmt
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
     - name: Install Rust
       run: rustup update stable && rustup default stable && rustup component add rustfmt
     - run: cargo fmt --check
@@ -82,19 +97,23 @@ jobs:
     name: Spell Check with Typos
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Spell check repository
-        uses: crate-ci/typos@v1.53.0
+        uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
 
   gui:
     name: GUI tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install Rust
         run: bash ci/install-rust.sh stable x86_64-unknown-linux-gnu
       - name: Install npm
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
       - name: Install browser-ui-test
@@ -108,7 +127,9 @@ jobs:
   clippy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install Rust
         run: bash ci/install-rust.sh stable x86_64-unknown-linux-gnu
       - run: rustup component add clippy
@@ -118,7 +139,9 @@ jobs:
     name: Check API docs
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install Rust
         run: bash ci/install-rust.sh stable x86_64-unknown-linux-gnu
       - name: Ensure intradoc links are valid
@@ -132,7 +155,9 @@ jobs:
     outputs:
       changed: ${{ steps.version.outputs.changed }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Check if mdbook version changed
         id: version
         env:
@@ -158,7 +183,9 @@ jobs:
     needs: version-changed
     if: needs.version-changed.outputs.changed == 'true'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: rustup update stable && rustup default stable
       - name: Install cargo-semver-checks
         run: |
@@ -174,7 +201,9 @@ jobs:
     needs: version-changed
     if: needs.version-changed.outputs.changed == 'true'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install cargo audit
         run: rustup update stable && rustup default stable && cargo install cargo-audit --locked
       - name: Run cargo audit
@@ -201,6 +230,8 @@ jobs:
       - audit
     runs-on: ubuntu-latest
     steps:
-      - run: jq --exit-status 'all(.result == "success" or .result == "skipped")' <<< '${{ toJson(needs) }}'
+      - run: jq --exit-status 'all(.result == "success" or .result == "skipped")' <<< "${JSON_NEEDS}"
+        env:
+          JSON_NEEDS: ${{ toJson(needs) }}
       - name: Done
         run: exit 0
