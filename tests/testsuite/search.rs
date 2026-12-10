@@ -35,9 +35,12 @@ fn reasonable_search_index() {
     let first_chapter = get_doc_ref("first/index.html#first-chapter");
     let introduction = get_doc_ref("intro.html#introduction");
     let some_section = get_doc_ref("first/index.html#some-section");
+    let includes = get_doc_ref("first/includes.html#includes");
     let summary = get_doc_ref("first/includes.html#summary");
     let no_headers = get_doc_ref("first/no-headers.html");
+    let duplicate_headers = get_doc_ref("first/duplicate-headers.html#duplicate-headers");
     let duplicate_headers_1 = get_doc_ref("first/duplicate-headers.html#header-text-1");
+    let heading_attrs_top = get_doc_ref("first/heading-attributes.html#attrs");
     let heading_attrs = get_doc_ref("first/heading-attributes.html#both");
     let sneaky = get_doc_ref("intro.html#sneaky");
 
@@ -48,8 +51,16 @@ fn reasonable_search_index() {
     assert_eq!(textidx["docs"][&introduction]["tf"], 1.0);
 
     let docs = &index["index"]["documentStore"]["docs"];
+    assert_eq!(docs[&introduction]["breadcrumbs"], "Introduction");
+    assert_eq!(docs[&sneaky]["breadcrumbs"], "Introduction » Sneaky");
+    assert_eq!(docs[&first_chapter]["breadcrumbs"], "First Chapter");
     assert_eq!(docs[&first_chapter]["body"], "more text.");
+    assert_eq!(
+        docs[&some_section]["breadcrumbs"],
+        "First Chapter » Some Section"
+    );
     assert_eq!(docs[&some_section]["body"], "");
+    assert_eq!(docs[&includes]["breadcrumbs"], "First Chapter » Includes");
     assert_eq!(
         docs[&summary]["body"],
         "Introduction First Chapter Includes Unicode No Headers Duplicate Headers Heading Attributes"
@@ -70,12 +81,20 @@ fn reasonable_search_index() {
         "First Chapter » No Headers"
     );
     assert_eq!(
+        docs[&duplicate_headers]["breadcrumbs"],
+        "First Chapter » Duplicate Headers"
+    );
+    assert_eq!(
         docs[&duplicate_headers_1]["breadcrumbs"],
         "First Chapter » Duplicate Headers » Header Text"
     );
     assert_eq!(
         docs[&no_headers]["body"],
         "Capybara capybara capybara. Capybara capybara capybara. ThisLongWordIsIncludedSoWeCanCheckThatSufficientlyLongWordsAreOmittedFromTheSearchIndex."
+    );
+    assert_eq!(
+        docs[&heading_attrs_top]["breadcrumbs"],
+        "First Chapter » Heading Attributes"
     );
     assert_eq!(
         docs[&heading_attrs]["breadcrumbs"],
@@ -133,4 +152,104 @@ ERROR Rendering failed
 
 "#]]);
     });
+}
+
+// Checks that search breadcrumbs do not duplicate the chapter name when a
+// heading in the chapter matches the chapter title.
+// https://github.com/rust-lang/mdBook/issues/2265
+#[test]
+fn breadcrumbs_dedup_chapter_name() {
+    let mut test = BookTest::init(|_| {});
+    test.change_file(
+        "src/SUMMARY.md",
+        "\
+# Summary
+
+- [Introduction](intro.md)
+- [Part1](part1.md)
+  - [Chapter1](chapter1.md)
+    - [Section1](section1.md)
+  - [Intro](diff.md)
+  - [Foo  bar](ws.md)
+  - [Café](unicode.md)
+",
+    )
+    .change_file(
+        "src/intro.md",
+        "# Introduction\n\nIntro body.\n\n## Subsection\n\nSub body.\n\n# Another\n\nOther body.\n",
+    )
+    .change_file("src/part1.md", "# Part1\n")
+    .change_file("src/chapter1.md", "# Chapter1\n")
+    .change_file(
+        "src/section1.md",
+        "# Section1\n\nBody.\n\n## Sub1\n\nBody.\n\n### Sub2\n\nBody.\n\n## Section1\n\nRepeated.\n\n## After\n\nBody.\n",
+    )
+    .change_file(
+        "src/diff.md",
+        "# Welcome\n\nBody.\n\n## Details\n\nMore.\n",
+    )
+    .change_file(
+        "src/ws.md",
+        "#   Foo   bar  \n\nBody.\n\n## Foo `bar`\n\nInline code.\n\n## Foo *bar*\n\nEmphasis.\n\n## Foo Bar\n\nCase differs.\n",
+    )
+    .change_file("src/unicode.md", "# café\n\nUnicode case.\n")
+    .build();
+
+    let index = read_book_index(&test.dir);
+    let doc_urls = index["doc_urls"].as_array().unwrap();
+    let docs = &index["index"]["documentStore"]["docs"];
+    let breadcrumbs_for = |url: &str| -> &str {
+        let doc_ref = doc_urls
+            .iter()
+            .position(|s| s == url)
+            .unwrap_or_else(|| panic!("failed to find {url} in {doc_urls:?}"))
+            .to_string();
+        docs[&doc_ref]["breadcrumbs"].as_str().unwrap()
+    };
+
+    assert_eq!(breadcrumbs_for("intro.html#introduction"), "Introduction");
+    assert_eq!(
+        breadcrumbs_for("intro.html#subsection"),
+        "Introduction » Subsection"
+    );
+    assert_eq!(
+        breadcrumbs_for("intro.html#another"),
+        "Introduction » Another"
+    );
+
+    assert_eq!(
+        breadcrumbs_for("section1.html#section1"),
+        "Part1 » Chapter1 » Section1"
+    );
+    assert_eq!(
+        breadcrumbs_for("section1.html#sub1"),
+        "Part1 » Chapter1 » Section1 » Sub1"
+    );
+    assert_eq!(
+        breadcrumbs_for("section1.html#sub2"),
+        "Part1 » Chapter1 » Section1 » Sub2"
+    );
+    assert_eq!(
+        breadcrumbs_for("section1.html#section1-1"),
+        "Part1 » Chapter1 » Section1"
+    );
+    assert_eq!(
+        breadcrumbs_for("section1.html#after"),
+        "Part1 » Chapter1 » Section1 » After"
+    );
+
+    assert_eq!(
+        breadcrumbs_for("diff.html#welcome"),
+        "Part1 » Intro » Welcome"
+    );
+    assert_eq!(
+        breadcrumbs_for("diff.html#details"),
+        "Part1 » Intro » Details"
+    );
+
+    assert_eq!(breadcrumbs_for("ws.html#foo---bar"), "Part1 » Foo bar");
+    assert_eq!(breadcrumbs_for("ws.html#foo-bar"), "Part1 » Foo bar");
+    assert_eq!(breadcrumbs_for("ws.html#foo-bar-1"), "Part1 » Foo bar");
+    assert_eq!(breadcrumbs_for("ws.html#foo-bar-2"), "Part1 » Foo bar");
+    assert_eq!(breadcrumbs_for("unicode.html#café"), "Part1 » Café");
 }
