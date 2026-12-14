@@ -96,72 +96,50 @@ assert-window-property-false: ({"location": "highlight=kale"}, CONTAINS)
 click: 'main h1 a'
 assert-false: '[data-markjs="true"]'
 
+define-function: (
+    "start-search",
+    [term],
+    block {
+        go-to: |DOC_PATH| + "search/index.html"
+        call-function: ("open-search", {})
+        write: |term|
+    }
+)
+
+define-function: (
+    "assert-search-roundtrip",
+    [term, header, encoded],
+    block {
+        wait-for-text: ("#mdbook-searchresults-header", |header|)
+        assert-document-property: ({"URL": "?search=" + |encoded|}, ENDS_WITH)
+        reload:
+        wait-for-text: ("#mdbook-searchresults-header", |header|)
+        assert-text: ("#mdbook-searchbar", |term|)
+    }
+)
+
+define-function: (
+    "check-search-roundtrip",
+    [term, header, encoded],
+    block {
+        call-function: ("start-search", {"term": |term|})
+        call-function: ("assert-search-roundtrip", {"term": |term|, "header": |header|, "encoded": |encoded|})
+    }
+)
+
 // Searches containing `#` must be percent-encoded in the URL so reloading/linking works.
-go-to: |DOC_PATH| + "search/index.html"
-call-function: ("open-search", {})
-write: "#blog"
-wait-for-text: ("#mdbook-searchresults-header", "1 search result for '#blog':")
-assert-document-property: ({"URL": "?search=%23blog"}, ENDS_WITH)
+call-function: ("check-search-roundtrip", {"term": "#blog", "header": "1 search result for '#blog':", "encoded": "%23blog"})
 assert: '[href*="highlight=%23blog"]'
-reload:
-wait-for-text: ("#mdbook-searchresults-header", "1 search result for '#blog':")
-assert-text: ("#mdbook-searchbar", "#blog")
 assert-document-property: ({"URL": "?search=%23blog"}, ENDS_WITH)
 
 // `#` inside a search term, as well as `?`, `&`, `=`, `+`, `%`, spaces, and Unicode must round-trip.
-go-to: |DOC_PATH| + "search/index.html"
-call-function: ("open-search", {})
-write: "foo#bar"
-wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'foo#bar':")
-assert-document-property: ({"URL": "?search=foo%23bar"}, ENDS_WITH)
-reload:
-wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'foo#bar':")
-assert-text: ("#mdbook-searchbar", "foo#bar")
-
-go-to: |DOC_PATH| + "search/index.html"
-call-function: ("open-search", {})
-write: "foo?bar"
-wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'foo?bar':")
-assert-document-property: ({"URL": "?search=foo%3Fbar"}, ENDS_WITH)
+call-function: ("check-search-roundtrip", {"term": "foo#bar", "header": "1 search result for 'foo#bar':", "encoded": "foo%23bar"})
+call-function: ("check-search-roundtrip", {"term": "foo?bar", "header": "1 search result for 'foo?bar':", "encoded": "foo%3Fbar"})
 assert: '[href*="highlight=foo%3Fbar"]'
-reload:
-wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'foo?bar':")
-assert-text: ("#mdbook-searchbar", "foo?bar")
-
-go-to: |DOC_PATH| + "search/index.html"
-call-function: ("open-search", {})
-write: "a&b=c"
-wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'a&b=c':")
-assert-document-property: ({"URL": "?search=a%26b%3Dc"}, ENDS_WITH)
-reload:
-wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'a&b=c':")
-assert-text: ("#mdbook-searchbar", "a&b=c")
-
-go-to: |DOC_PATH| + "search/index.html"
-call-function: ("open-search", {})
-write: "foo+bar"
-wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'foo+bar':")
-assert-document-property: ({"URL": "?search=foo%2Bbar"}, ENDS_WITH)
-reload:
-wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'foo+bar':")
-assert-text: ("#mdbook-searchbar", "foo+bar")
-
-go-to: |DOC_PATH| + "search/index.html"
-call-function: ("open-search", {})
-write: "100%"
-wait-for-text: ("#mdbook-searchresults-header", "1 search result for '100%':")
-assert-document-property: ({"URL": "?search=100%25"}, ENDS_WITH)
-reload:
-wait-for-text: ("#mdbook-searchresults-header", "1 search result for '100%':")
-assert-text: ("#mdbook-searchbar", "100%")
-
-go-to: |DOC_PATH| + "search/index.html"
-call-function: ("open-search", {})
-write: "refrigerator thunderstorm"
-wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'refrigerator thunderstorm':")
-reload:
-wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'refrigerator thunderstorm':")
-assert-text: ("#mdbook-searchbar", "refrigerator thunderstorm")
+call-function: ("check-search-roundtrip", {"term": "a&b=c", "header": "1 search result for 'a&b=c':", "encoded": "a%26b%3Dc"})
+call-function: ("check-search-roundtrip", {"term": "foo+bar", "header": "1 search result for 'foo+bar':", "encoded": "foo%2Bbar"})
+call-function: ("check-search-roundtrip", {"term": "100%", "header": "1 search result for '100%':", "encoded": "100%25"})
+call-function: ("check-search-roundtrip", {"term": "refrigerator thunderstorm", "header": "1 search result for 'refrigerator thunderstorm':", "encoded": "refrigerator+thunderstorm"})
 
 // Manually linked `%20`-encoded spaces must also decode properly.
 go-to: |DOC_PATH| + "search/index.html?search=refrigerator%20thunderstorm"
@@ -169,25 +147,12 @@ wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'refrigerat
 assert-text: ("#mdbook-searchbar", "refrigerator thunderstorm")
 
 // A bare `#` search term must also round-trip cleanly.
-go-to: |DOC_PATH| + "search/index.html"
-call-function: ("open-search", {})
-write: "#"
-wait-for-text: ("#mdbook-searchresults-header", "No search results for '#'.")
-assert-document-property: ({"URL": "?search=%23"}, ENDS_WITH)
-reload:
-wait-for-text: ("#mdbook-searchresults-header", "No search results for '#'.")
-assert-text: ("#mdbook-searchbar", "#")
+call-function: ("check-search-roundtrip", {"term": "#", "header": "No search results for '#'.", "encoded": "%23"})
 
 // Unicode search terms must round-trip cleanly.
-go-to: |DOC_PATH| + "search/index.html"
-call-function: ("open-search", {})
-write: "日本語"
+call-function: ("start-search", {"term": "日本語"})
 press-key: 'ArrowRight'
-wait-for-text: ("#mdbook-searchresults-header", "No search results for '日本語'.")
-assert-document-property: ({"URL": "?search=%E6%97%A5%E6%9C%AC%E8%AA%9E"}, ENDS_WITH)
-reload:
-wait-for-text: ("#mdbook-searchresults-header", "No search results for '日本語'.")
-assert-text: ("#mdbook-searchbar", "日本語")
+call-function: ("assert-search-roundtrip", {"term": "日本語", "header": "No search results for '日本語'.", "encoded": "%E6%97%A5%E6%9C%AC%E8%AA%9E"})
 
 // Malformed or empty `?search` requests with a `#blog` fragment (previously `?search#blog` was
 // parsed by `parseURL` as `search: undefined` and rewritten to `?search=undefined`) must keep
