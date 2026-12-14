@@ -1,17 +1,8 @@
 // This tests basic search behavior.
 
 fail-on-js-error: true
+include: "utils.goml"
 go-to: |DOC_PATH| + "search/index.html"
-
-define-function: (
-    "open-search",
-    [],
-    block {
-        assert-css: ("#mdbook-search-wrapper", {"display": "none"})
-        press-key: 's'
-        wait-for-css-false: ("#mdbook-search-wrapper", {"display": "none"})
-    }
-)
 
 call-function: ("open-search", {})
 assert-text: ("#mdbook-searchresults-header", "")
