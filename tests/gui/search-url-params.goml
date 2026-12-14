@@ -1,0 +1,61 @@
+// This test ensures that the URL arguments for the search are correctly handled.
+
+include: "utils.goml"
+go-to: |DOC_PATH| + "search/index.html"
+show-text: true
+
+define-function: (
+    "check-search",
+    [query, header, encoded],
+    block {
+        call-function: ("run-search", {"query": |query|})
+        wait-for-text: ("#mdbook-searchresults-header", |header|)
+        assert-document-property: ({"URL": "?search=" + |encoded|}, ENDS_WITH)
+        assert-text: ("#mdbook-searchbar", |query|)
+    }
+)
+
+// Searches containing `#` must be percent-encoded in the URL so reloading/linking works.
+call-function: (
+    "check-search",
+    {"query": "#blog", "header": "1 search result for '#blog':", "encoded": "%23blog"},
+)
+assert: '#mdbook-searchresults a[href*="highlight=%23blog"]'
+
+// `#` inside a search term, as well as `?`, `&`, `=`, `+`, `%`, spaces, and Unicode must
+// round-trip (encode+decode).
+store-value: (horrible_query, "f#b?a&r=q+%e 日")
+store-value: (horrible_query_encoded, "f%23b%3Fa%26r%3Dq%2B%25e+%E6%97%A5")
+call-function: (
+    "check-search",
+    {
+        "query": |horrible_query|,
+        "header": "No search results for '" + |horrible_query| + "'.",
+        "encoded": |horrible_query_encoded|,
+    },
+)
+go-to: |DOC_PATH| + "search/index.html?search=" + |horrible_query_encoded|
+wait-for-text: ("#mdbook-searchresults-header", "No search results for '" + |horrible_query| + "'.")
+assert-text: ("#mdbook-searchbar", |horrible_query|)
+
+// Unrelated query parameters and bare flags must be preserved when updating the URL. However
+// the anchors are removed.
+store-value: (lot_of_args, "?foo=bar&flag=&search=%23blog")
+go-to: |DOC_PATH| + "search/index.html" + |lot_of_args| + "#anchor"
+wait-for-text: ("#mdbook-searchresults-header", "1 search result for '#blog':")
+assert-document-property: ({"URL": |lot_of_args|}, ENDS_WITH)
+
+// Highlighting a `#`-prefixed term highlights all matches of that term.
+go-to: |DOC_PATH| + "search/index.html?highlight=%23blog"
+wait-for: '[data-markjs="true"]'
+assert-text: ('[data-markjs="true"]', "#blog", ALL)
+
+// Checking that malformed percent-encoding should be ignored and not break UI.
+go-to: |DOC_PATH| + "search/index.html?search=%E0%A4%A"
+wait-for-css-false: ("#mdbook-search-wrapper", {"display": "none"})
+wait-for: "#mdbook-searchbar:focus"
+press-key: 'Escape'
+wait-for-css: ("#mdbook-search-wrapper", {"display": "none"})
+
+go-to: |DOC_PATH| + "search/index.html?highlight=%E0%A4%A"
+assert-false: '[data-markjs="true"]'
