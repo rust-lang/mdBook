@@ -1,0 +1,27 @@
+define-function: (
+    "open-search",
+    [],
+    block {
+        assert-css: ("#mdbook-search-wrapper", {"display": "none"})
+        press-key: 's'
+        wait-for-css-false: ("#mdbook-search-wrapper", {"display": "none"})
+    }
+)
+
+define-function: (
+    "run-search",
+    [query],
+    block {
+        store-css: ("#mdbook-search-wrapper", {"display": display_search})
+        if (|display_search| == "none") {
+            call-function: ("open-search", {})
+        }
+        set-text: ("#mdbook-searchbar", |query|)
+        focus: "#mdbook-searchbar"
+        // `set-text` doesn't fire `keyup`, so we press a key to trigger the search. Don't
+        // use `Enter`: if results from a previous search are still displayed, it would
+        // navigate to the first one.
+        press-key: 'End'
+        wait-for: "#mdbook-searchresults-outer:not(.hidden)"
+    }
+)
