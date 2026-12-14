@@ -51,6 +51,9 @@ The up and down arrow keys can be used to navigate the results, and enter will o
 After loading a search result, the matching search terms will be highlighted in the text.
 Clicking a highlighted word or pressing the <kbd>Escape</kbd> key will remove the highlighting.
 
+The current search and highlighted terms are stored in the `?search=` and `?highlight=` URL query parameters using standard percent-encoding.
+You can bookmark or share links using these parameters (including terms with special characters such as `#`, `?`, `&`, `=`, `+`, or `%`) alongside other query parameters or `#section` anchors.
+
 ## Code blocks
 
 mdBook books are often used for programming projects, and thus support highlighting code blocks and samples.

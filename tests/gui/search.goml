@@ -108,7 +108,7 @@ wait-for-text: ("#mdbook-searchresults-header", "1 search result for '#blog':")
 assert-text: ("#mdbook-searchbar", "#blog")
 assert-document-property: ({"URL": "?search=%23blog"}, ENDS_WITH)
 
-// `#` inside a search term, as well as `&`, `=`, `+`, `%`, spaces, and Unicode must round-trip.
+// `#` inside a search term, as well as `?`, `&`, `=`, `+`, `%`, spaces, and Unicode must round-trip.
 go-to: |DOC_PATH| + "search/index.html"
 call-function: ("open-search", {})
 write: "foo#bar"
@@ -117,6 +117,16 @@ assert-document-property: ({"URL": "?search=foo%23bar"}, ENDS_WITH)
 reload:
 wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'foo#bar':")
 assert-text: ("#mdbook-searchbar", "foo#bar")
+
+go-to: |DOC_PATH| + "search/index.html"
+call-function: ("open-search", {})
+write: "foo?bar"
+wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'foo?bar':")
+assert-document-property: ({"URL": "?search=foo%3Fbar"}, ENDS_WITH)
+assert: '[href*="highlight=foo%3Fbar"]'
+reload:
+wait-for-text: ("#mdbook-searchresults-header", "1 search result for 'foo?bar':")
+assert-text: ("#mdbook-searchbar", "foo?bar")
 
 go-to: |DOC_PATH| + "search/index.html"
 call-function: ("open-search", {})
@@ -179,36 +189,47 @@ reload:
 wait-for-text: ("#mdbook-searchresults-header", "No search results for '日本語'.")
 assert-text: ("#mdbook-searchbar", "日本語")
 
-// Bare `?search#blog` must not turn into `?search=undefined`.
+// Malformed or empty `?search` requests with a `#blog` fragment (previously `?search#blog` was
+// parsed by `parseURL` as `search: undefined` and rewritten to `?search=undefined`) must keep
+// the search bar closed and leave the URL unchanged.
 go-to: |DOC_PATH| + "search/index.html?search#blog"
 assert-css: ("#mdbook-search-wrapper", {"display": "none"})
-assert-document-property-false: ({"URL": "undefined"}, CONTAINS)
+assert-document-property: ({"URL": "?search#blog"}, ENDS_WITH)
 
-// Unrelated query parameters, bare flags, and real `#fragment` anchors must be preserved cleanly.
+go-to: |DOC_PATH| + "search/index.html?search=#blog"
+assert-css: ("#mdbook-search-wrapper", {"display": "none"})
+assert-document-property: ({"URL": "?search=#blog"}, ENDS_WITH)
+
+// Unrelated query parameters, bare flags (normalized by `URLSearchParams` to `flag=` instead of
+// the old `flag=undefined`), and `#fragment` anchors must be preserved when updating the URL.
 go-to: |DOC_PATH| + "search/index.html?foo=bar&flag&search=%23blog"
 wait-for-text: ("#mdbook-searchresults-header", "1 search result for '#blog':")
-assert-document-property: ({"URL": "foo=bar"}, CONTAINS)
-assert-document-property-false: ({"URL": "undefined"}, CONTAINS)
+assert-document-property: ({"URL": "?foo=bar&flag=&search=%23blog"}, ENDS_WITH)
 
 go-to: |DOC_PATH| + "search/index.html?foo=bar&flag&highlight=kale#repeat-on-same-page"
 wait-for: '[data-markjs="true"]'
 click: '[data-markjs="true"]'
 assert-false: '[data-markjs="true"]'
-assert-document-property: ({"URL": "foo=bar"}, CONTAINS)
-assert-document-property: ({"URL": "#repeat-on-same-page"}, ENDS_WITH)
-assert-document-property-false: ({"URL": "highlight="}, CONTAINS)
-assert-document-property-false: ({"URL": "undefined"}, CONTAINS)
+assert-document-property: ({"URL": "?foo=bar&flag=#repeat-on-same-page"}, ENDS_WITH)
 
-// Highlighting a `#`-prefixed term works, and bare `?highlight` does not highlight `undefined`.
+// Highlighting a `#`-prefixed term highlights all matches of that term.
 go-to: |DOC_PATH| + "search/index.html?highlight=%23blog"
 wait-for: '[data-markjs="true"]'
-assert-text: ('[data-markjs="true"]', "#blog")
+assert-text: ('[data-markjs="true"]', "#blog", ALL)
 
+// Bare `?highlight` (missing `=`) is empty and must not highlight the word "undefined"
+// (previously `parseURL` yielded `undefined` and `decodeURIComponent(undefined)` became `"undefined"`).
 go-to: |DOC_PATH| + "search/index.html?highlight"
 assert-false: '[data-markjs="true"]'
 
-// Malformed percent-encoding must not throw an uncaught URIError.
+// Malformed percent-encoding must not throw an uncaught URIError (enforced by `fail-on-js-error`
+// at the top of this file) and must leave the search UI functional.
 go-to: |DOC_PATH| + "search/index.html?search=%E0%A4%A"
 wait-for-css-false: ("#mdbook-search-wrapper", {"display": "none"})
+wait-for: "#mdbook-searchbar:focus"
+press-key: 'Escape'
+wait-for-css: ("#mdbook-search-wrapper", {"display": "none"})
+
 go-to: |DOC_PATH| + "search/index.html?highlight=%E0%A4%A"
 assert-false: '[data-markjs="true"]'
+call-function: ("open-search", {})
