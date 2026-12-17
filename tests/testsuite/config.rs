@@ -1,5 +1,8 @@
 //! Tests for book configuration loading.
 
+use mdbook_core::utils::fs::write;
+use mdbook_driver::MDBook;
+
 use crate::prelude::*;
 
 // Test that config can load from environment variable.
@@ -384,4 +387,87 @@ fn zoomable_images() {
         .change_file("book.toml", "[output.html]\nzoomable-images = false")
         .run("build", |_cmd| {})
         .check_file_doesnt_contain("book/index.html", ZOOMABLE_IMG_MARKER);
+}
+
+#[test]
+fn load_with_book_toml_implicit() {
+    let mut bt = BookTest::from_dir("config/empty");
+    let book_toml = r#"
+[book]
+title = "implicit"
+    "#;
+    write(&bt.dir.join("book.toml"), book_toml.as_bytes()).unwrap();
+    assert!(bt.dir.join("book.toml").exists());
+
+    bt.build()
+        .check_file_contains("book/index.html", "<title>Chapter 1 - implicit</title>");
+}
+
+#[test]
+fn load_with_book_toml_explicit() {
+    let mut bt = BookTest::from_dir("config/empty");
+    let bt_dir = bt.dir.clone();
+    let book_toml = r#"
+[book]
+title = "explicit"
+    "#;
+    write(&bt.dir.join("book.toml"), book_toml.as_bytes()).unwrap();
+    assert!(bt.dir.join("book.toml").exists());
+
+    let md = MDBook::load_with_config_file(&bt_dir, &bt_dir.join("book.toml")).unwrap();
+    md.build().unwrap();
+
+    bt.check_file_contains("book/index.html", "<title>Chapter 1 - explicit</title>");
+}
+
+#[test]
+fn load_with_alternate_toml() {
+    let mut bt = BookTest::from_dir("config/custom");
+    let bt_dir = bt.dir.clone();
+    bt.build(); // necessary, otherwise, next `check_file_contains` will build and overwrite what `load_with_config_file` did.
+
+    assert!(!bt_dir.join("book.toml").exists());
+    assert!(bt_dir.join("config.toml").exists());
+
+    MDBook::load_with_config_file(&bt_dir, &bt_dir.join("config.toml"))
+        .unwrap()
+        .build()
+        .unwrap();
+
+    bt.check_file_contains("book/index.html", "<title>Chapter 1 - custom</title>");
+}
+
+#[test]
+fn load_with_alternate_toml_with_book_toml_present() {
+    let mut bt = BookTest::from_dir("config/custom");
+    let bt_dir = bt.dir.clone();
+    bt.build();
+
+    let book_toml = r#"
+[book]
+title = "alternate"
+    "#;
+
+    write(&bt.dir.join("book.toml"), book_toml.as_bytes()).unwrap();
+
+    MDBook::load_with_config_file(&bt_dir, &bt_dir.join("config.toml"))
+        .unwrap()
+        .build()
+        .unwrap();
+
+    bt.check_file_contains("book/index.html", "<title>Chapter 1 - custom</title>");
+}
+
+#[test]
+fn load_with_config_default() {
+    BookTest::from_dir("config/custom")
+        .build()
+        .check_file_contains("book/index.html", "<title>Chapter 1</title>");
+}
+
+#[test]
+fn load_with_missing_file() {
+    let bt = BookTest::from_dir("config/empty");
+    let bt_dir = bt.dir.clone();
+    assert!(MDBook::load_with_config_file(&bt_dir, &bt_dir.join("not-there.toml")).is_err());
 }
