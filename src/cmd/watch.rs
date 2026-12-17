@@ -1,5 +1,5 @@
 use super::command_prelude::*;
-use crate::{get_book_dir, open};
+use crate::{get_book, open};
 use anyhow::Result;
 use mdbook_driver::MDBook;
 use std::path::{Path, PathBuf};
@@ -14,6 +14,7 @@ pub fn make_subcommand() -> Command {
         .about("Watches a book's files and rebuilds it on changes")
         .arg_dest_dir()
         .arg_root_dir()
+        .arg_config_file()
         .arg_open()
         .arg_watcher()
 }
@@ -35,8 +36,7 @@ impl WatcherKind {
 
 // Watch command implementation
 pub fn execute(args: &ArgMatches) -> Result<()> {
-    let book_dir = get_book_dir(args);
-    let mut book = MDBook::load(&book_dir)?;
+    let mut book = get_book(args)?;
 
     let update_config = |book: &mut MDBook| {
         set_dest_dir(args, book);
@@ -54,7 +54,7 @@ pub fn execute(args: &ArgMatches) -> Result<()> {
     }
 
     let watcher = WatcherKind::from_str(args.get_one::<String>("watcher").unwrap());
-    rebuild_on_change(watcher, &book_dir, &update_config, &|| {});
+    rebuild_on_change(watcher, &book.root, &update_config, &|| {});
 
     Ok(())
 }

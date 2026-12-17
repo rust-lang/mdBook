@@ -2,10 +2,12 @@
 
 #![allow(unreachable_pub, reason = "not needed in a bin crate")]
 
+use anyhow::Result;
 use anyhow::anyhow;
 use clap::{Arg, ArgMatches, Command};
 use clap_complete::Shell;
 use mdbook_core::utils;
+use mdbook_driver::MDBook;
 use std::env;
 use std::ffi::OsStr;
 use std::path::PathBuf;
@@ -141,6 +143,24 @@ fn open<P: AsRef<OsStr>>(path: P) {
     info!("Opening web browser");
     if let Err(e) = opener::open(path) {
         error!("Error opening web browser: {}", e);
+    }
+}
+
+fn get_config(args: &ArgMatches) -> Option<PathBuf> {
+    if let Some(p) = args.get_one::<PathBuf>("config") {
+        Some(p.to_path_buf())
+    } else {
+        None
+    }
+}
+
+/// Load the book with the proper config file
+fn get_book(args: &ArgMatches) -> Result<MDBook> {
+    let book_dir = get_book_dir(args);
+    if let Some(path) = get_config(args) {
+        MDBook::load_with_config_file(book_dir, path)
+    } else {
+        MDBook::load(book_dir)
     }
 }
 

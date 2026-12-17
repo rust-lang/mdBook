@@ -1,7 +1,7 @@
 use super::command_prelude::*;
 #[cfg(feature = "watch")]
 use super::watch;
-use crate::{get_book_dir, open};
+use crate::{get_book, open};
 use anyhow::Result;
 use axum::Router;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -25,6 +25,7 @@ pub fn make_subcommand() -> Command {
         .about("Serves a book at http://localhost:3000, and rebuilds it on changes")
         .arg_dest_dir()
         .arg_root_dir()
+        .arg_config_file()
         .arg(
             Arg::new("hostname")
                 .short('n')
@@ -56,8 +57,7 @@ pub fn make_subcommand() -> Command {
 
 // Serve command implementation
 pub fn execute(args: &ArgMatches) -> Result<()> {
-    let book_dir = get_book_dir(args);
-    let mut book = MDBook::load(&book_dir)?;
+    let mut book = get_book(args)?;
 
     let port = *args.get_one::<u16>("port").unwrap();
     let hostname = args.get_one::<String>("hostname").unwrap();
@@ -131,7 +131,7 @@ pub fn execute(args: &ArgMatches) -> Result<()> {
     #[cfg(feature = "watch")]
     {
         let watcher = watch::WatcherKind::from_str(args.get_one::<String>("watcher").unwrap());
-        watch::rebuild_on_change(watcher, &book_dir, &update_config, &move || {
+        watch::rebuild_on_change(watcher, &book.root, &update_config, &move || {
             let _ = tx.send(Message::text("reload"));
         });
     }

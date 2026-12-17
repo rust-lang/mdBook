@@ -1,8 +1,7 @@
 use super::command_prelude::*;
-use crate::get_book_dir;
+use crate::get_book;
 use anyhow::Context;
 use anyhow::Result;
-use mdbook_driver::MDBook;
 use std::mem::take;
 use std::path::PathBuf;
 use std::{fmt, fs};
@@ -11,14 +10,14 @@ use std::{fmt, fs};
 pub fn make_subcommand() -> Command {
     Command::new("clean")
         .about("Deletes a built book")
+        .arg_config_file()
         .arg_dest_dir()
         .arg_root_dir()
 }
 
 // Clean command implementation
 pub fn execute(args: &ArgMatches) -> Result<()> {
-    let book_dir = get_book_dir(args);
-    let book = MDBook::load(book_dir)?;
+    let book = get_book(args)?;
 
     let dir_to_remove = match args.get_one::<PathBuf>("dest-dir") {
         Some(dest_dir) => std::env::current_dir()
