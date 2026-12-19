@@ -1,15 +1,15 @@
 use super::command_prelude::*;
-use crate::get_book_dir;
+use crate::get_book;
 use anyhow::Result;
 use clap::ArgAction;
 use clap::builder::NonEmptyStringValueParser;
-use mdbook_driver::MDBook;
 
 // Create clap subcommand arguments
 pub fn make_subcommand() -> Command {
     Command::new("test")
         .about("Compiles and runs a book's Rust code samples")
         .arg_root_dir()
+        .arg_config_file()
         .arg(
             Arg::new("chapter")
                 .short('c')
@@ -40,8 +40,7 @@ pub fn execute(args: &ArgMatches) -> Result<()> {
 
     let chapter: Option<&str> = args.get_one::<String>("chapter").map(|s| s.as_str());
 
-    let book_dir = get_book_dir(args);
-    let mut book = MDBook::load(book_dir)?;
+    let mut book = get_book(args)?;
 
     match chapter {
         Some(_) => book.test_chapter(library_paths, chapter),

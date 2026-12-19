@@ -51,6 +51,17 @@ pub trait CommandExt: Sized {
         #[cfg(not(feature = "watch"))]
         return self;
     }
+
+    fn arg_config_file(self) -> Self {
+        self._arg(
+            Arg::new("config")
+                .help("Specify a configuration file")
+                .short('C')
+                .long("config-file")
+                .value_name("config-file")
+                .value_parser(clap::value_parser!(PathBuf)),
+        )
+    }
 }
 
 impl CommandExt for Command {
