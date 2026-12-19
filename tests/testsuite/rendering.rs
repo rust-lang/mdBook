@@ -3,6 +3,7 @@
 //! Note that markdown-specific rendering tests are in the `markdown` module.
 
 use crate::prelude::*;
+use snapbox::file;
 
 // Checks that edit-url-template works.
 #[test]
@@ -22,6 +23,40 @@ fn edit_url_template_explicit_src() {
         "<a href=\"https://github.com/rust-lang/mdBook/edit/main/guide/src2/README.md\" \
          title=\"Suggest an edit\" aria-label=\"Suggest an edit\" rel=\"edit\">",
     );
+}
+
+// Checks that a citation file is copied verbatim into the output and that a
+// download button is rendered in the menu bar.
+#[test]
+fn citation_file() {
+    let mut test = BookTest::from_dir("rendering/citation");
+    test.check_file_contains(
+        "book/index.html",
+        "<a href=\"citations.bib\" title=\"Download citation file\" \
+         aria-label=\"Download citation file\" download=\"citations.bib\">",
+    );
+    // The file must be copied verbatim, without being parsed.
+    test.check_file(
+        "book/citations.bib",
+        file!["rendering/citation/citations.bib"],
+    );
+}
+
+// Checks that a missing citation file fails the build with a helpful error.
+#[test]
+fn citation_file_missing() {
+    BookTest::empty()
+        .change_file("book.toml", "output.html.citation = \"missing.bib\"")
+        .change_file("src/SUMMARY.md", "# Summary\n")
+        .run("build", |cmd| {
+            cmd.expect_failure().expect_stderr(str![[r#"
+ INFO Book building has started
+ INFO Running the html backend
+ERROR Rendering failed
+[TAB]Caused by: citation file `[ROOT]/missing.bib` does not exist
+
+"#]]);
+        });
 }
 
 // Checks that index.html is generated correctly, even when the first few
