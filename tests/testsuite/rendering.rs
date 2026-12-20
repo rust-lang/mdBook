@@ -32,12 +32,12 @@ fn citation_file() {
     let mut test = BookTest::from_dir("rendering/citation");
     test.check_file_contains(
         "book/index.html",
-        "<a href=\"citations.bib\" title=\"Download citation file\" \
+        "<a href=\"citations-[..].bib\" title=\"Download citation file\" \
          aria-label=\"Download citation file\" download=\"citations.bib\">",
     );
     // The file must be copied verbatim, without being parsed.
     test.check_file(
-        "book/citations.bib",
+        "book/citations-*.bib",
         file!["rendering/citation/citations.bib"],
     );
 }
