@@ -85,3 +85,39 @@ fn dest_dir_relative_path() {
     });
     assert!(current_dir.join("foo/index.html").exists());
 }
+
+#[test]
+fn test_error_when_nested_deep() {
+    let mut test = BookTest::from_dir("build/nested");
+    let nested_dir = test.dir.join("nested");
+    std::fs::create_dir_all(&nested_dir).unwrap();
+
+    test.run("build", |cmd| {
+        cmd.current_dir(&nested_dir)
+            .expect_stderr(str![[r#"
+ INFO Couldn't find SUMMARY.md here, but found one at: [ROOT]
+ INFO Did you mean to run it from there?
+ERROR failed to read `[ROOT]/nested/src/SUMMARY.md`
+[TAB]Caused by: [NOT_FOUND]
+
+"#]])
+            .expect_failure();
+    });
+}
+
+#[test]
+fn test_error_when_nested_too_deep() {
+    let mut test = BookTest::from_dir("build/nested");
+    let nested_dir = test.dir.join("nested/deep/deep/nested");
+    std::fs::create_dir_all(&nested_dir).unwrap();
+
+    test.run("build", |cmd| {
+        cmd.current_dir(&nested_dir)
+            .expect_stderr(str![[r#"
+ERROR failed to read `[ROOT]/nested/deep/deep/nested/src/SUMMARY.md`
+[TAB]Caused by: [NOT_FOUND]
+
+"#]])
+            .expect_failure();
+    });
+}
