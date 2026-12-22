@@ -31,26 +31,23 @@ pub(crate) fn hide_lines(
     if let Some(mut child) = node.first_child()
         && let Node::Text(text) = child.value()
     {
-        if language == "rust" && !hidelines.contains_key(&language) {
-            let new_nodes = hide_lines_rust(text);
+        // Use the prefix from the code block, else the prefix from config.
+        let hidelines_prefix = hideline_info
+            .as_deref()
+            .or_else(|| hidelines.get(&language).map(|p| p.as_str()));
+
+        let new_nodes = match (language.as_ref(), hidelines_prefix) {
+            ("rust", None) => Some(hide_lines_rust(text)),
+            (_, Some(prefix)) => Some(hide_lines_with_prefix(text, prefix)),
+            (_, None) => None,
+        };
+
+        if let Some(new_nodes) = new_nodes {
             child.detach();
             let root = tree.extend_tree(new_nodes);
             let root_id = root.id();
             let mut node = tree.get_mut(code_id).unwrap();
             node.reparent_from_id_append(root_id);
-        } else {
-            // Use the prefix from the code block, else the prefix from config.
-            let hidelines_prefix = hideline_info
-                .as_deref()
-                .or_else(|| hidelines.get(&language).map(|p| p.as_str()));
-            if let Some(prefix) = hidelines_prefix {
-                let new_nodes = hide_lines_with_prefix(text, prefix);
-                child.detach();
-                let root = tree.extend_tree(new_nodes);
-                let root_id = root.id();
-                let mut node = tree.get_mut(code_id).unwrap();
-                node.reparent_from_id_append(root_id);
-            }
         }
     }
 }
