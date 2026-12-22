@@ -31,7 +31,7 @@ pub(crate) fn hide_lines(
     if let Some(mut child) = node.first_child()
         && let Node::Text(text) = child.value()
     {
-        if language == "rust" {
+        if language == "rust" && !hidelines.contains_key(&language) {
             let new_nodes = hide_lines_rust(text);
             child.detach();
             let root = tree.extend_tree(new_nodes);
