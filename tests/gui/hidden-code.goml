@@ -1,0 +1,78 @@
+// This tests ensures that the "hidden code" feature is working.
+
+go-to: |DOC_PATH| + "hidden-code/chapter_1.html"
+
+define-function: (
+    "check-hidden",
+    [pre],
+    block {
+        assert-css: (|pre| + " .hidden-code", {"display": "none"}, ALL)
+        // We check no code block is currently showing the hidden code.
+        assert: |pre| + " > code.hide-hidden-code"
+        // We check the text of the button to show the hidden lines.
+        assert: |pre| + " button[title='Show hidden lines'][aria-label='Show hidden lines']"
+        // And finally we check there is no "hide lines" button at this point.
+        assert-false: |pre| + " button[title='Hide lines']"
+    }
+)
+
+define-function: (
+    "check-shown",
+    [pre],
+    block {
+        // We check that it's not `display: none` and that its opacity is not 1.
+        assert-css: (
+            |pre| + " .hidden-code",
+            {
+                "display": "inline",
+                "opacity": "0.6",
+            },
+            ALL,
+        )
+        // The wrapping `code` element should not have the `hide-hidden-code` CSS class.
+        assert: |pre| + " > code:not(.hide-hidden-code)"
+        // The button to toggle display should have been updated.
+        assert: |pre| + " button[title='Hide lines'][aria-label='Hide lines']"
+        assert-false: |pre| + " button[title='Show hidden lines']"
+    }
+)
+
+define-function: (
+    "click-button",
+    [pre],
+    block {
+        // The buttons are only visible when the code block is hovered.
+        move-cursor-to: |pre|
+        // We wait for the buttons to be visible...
+        wait-for-css: (|pre| + " > .buttons", {"visibility": "visible", "opacity": "1"})
+        // We click on the hidden display toggler.
+        click: |pre| + " button.toggle-hidden-display"
+    }
+)
+
+store-value: (rust, "#rust ~ pre.playground")
+store-value: (python, "#python + pre")
+
+assert-count: (|rust| + " .hidden-code", 2)
+assert-count: (|python| + " .hidden-code", 1)
+
+// Lines are hidden by default.
+call-function: ("check-hidden", {"pre": |rust|})
+call-function: ("check-hidden", {"pre": |python|})
+
+// Showing the lines of a code block doesn't impact the other ones.
+call-function: ("click-button", {"pre": |rust|})
+call-function: ("check-shown", {"pre": |rust|})
+call-function: ("check-hidden", {"pre": |python|})
+
+call-function: ("click-button", {"pre": |python|})
+call-function: ("check-shown", {"pre": |python|})
+
+// And we can hide them again.
+call-function: ("click-button", {"pre": |rust|})
+call-function: ("check-hidden", {"pre": |rust|})
+call-function: ("check-shown", {"pre": |python|})
+
+// No toggle button if there is nothing to hide.
+assert: "#nothing-hidden + pre > code"
+assert-false: "#nothing-hidden + pre button[title='Show hidden lines']"

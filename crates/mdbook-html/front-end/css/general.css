@@ -45,8 +45,10 @@ h1 code, h2 code, h3 code, h4 code, h5 code, h6 code {
 
 .left { float: left; }
 .right { float: right; }
-.boring { opacity: 0.6; }
-.hide-boring .boring { display: none; }
+/* In case JS is not available, we want to have the hidden code visible, hence why we need to add
+   a class to hide it. */
+.hidden-code { opacity: 0.6; }
+.hide-hidden-code .hidden-code { display: none; }
 .hidden { display: none !important; }
 
 h2, h3 { margin-block-start: 2.5em; }
