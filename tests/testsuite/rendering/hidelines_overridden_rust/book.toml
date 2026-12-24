@@ -1,0 +1,9 @@
+[book]
+title = "hidelines with overridden rust"
+
+[output.html.code.hidelines]
+python = "~"
+rust = "~"
+
+[output.html.playground]
+runnable = false

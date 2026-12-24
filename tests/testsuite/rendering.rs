@@ -96,6 +96,12 @@ fn hidelines() {
     BookTest::from_dir("rendering/hidelines").check_all_main_files();
 }
 
+// Tests for custom hide lines with overridden rust settings.
+#[test]
+fn hidelines_overridden_rust() {
+    BookTest::from_dir("rendering/hidelines_overridden_rust").check_all_main_files();
+}
+
 // Tests for code blocks of basic rust code.
 #[test]
 fn language_rust_playground() {

@@ -25,3 +25,11 @@ nothidden():
 #[not_hidden]
 not_hidden();
 ```
+
+```rust,hidelines=!!!
+!!!hidden();
+nothidden();
+!!!    hidden();
+    !!!hidden();
+    nothidden();
+```
