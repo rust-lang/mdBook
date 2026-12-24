@@ -127,6 +127,9 @@ pub(crate) fn wrap_rust_main(text: &str) -> Option<String> {
 ///
 /// Returns `(inner_attrs, rest_of_code)`.
 fn partition_rust_source(s: &str) -> (&str, &str) {
+    // The blank-line branch must end in a newline. With an optional newline it
+    // also matched the indentation of the first code line, which was then lost.
+    // See https://github.com/rust-lang/mdBook/issues/3197
     static_regex!(
         HEADER_RE,
         r"^(?mx)
