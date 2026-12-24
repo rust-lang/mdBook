@@ -88,6 +88,8 @@ pub(crate) struct Element {
     pub(crate) was_raw: bool,
     /// 1-based line number in the source markdown where this raw tag opened.
     pub(crate) source_line: Option<usize>,
+    /// If `hidelines=...` was used on the codeblock, it will contain the value of this attribute.
+    pub(crate) hidelines: Option<String>,
 }
 
 impl Element {
@@ -100,6 +102,7 @@ impl Element {
             self_closing: false,
             was_raw: false,
             source_line: None,
+            hidelines: None,
         }
     }
 
@@ -446,8 +449,16 @@ where
                 match kind {
                     CodeBlockKind::Fenced(info) => {
                         let info = strip_infostring_comments(&info);
-                        let mut infos =
-                            info.split([' ', '\t', ',']).filter(|info| !info.is_empty());
+                        // `hidelines` is specific to mdBook, so we keep out of the generated HTML.
+                        let (hidelines, infos): (Vec<_>, Vec<_>) = info
+                            .split([' ', '\t', ','])
+                            .filter(|info| !info.is_empty())
+                            .partition(|info| info.starts_with("hidelines="));
+                        code.hidelines = hidelines
+                            .first()
+                            .and_then(|info| info.strip_prefix("hidelines="))
+                            .map(|prefix| prefix.to_string());
+                        let mut infos = infos.into_iter();
                         if let Some(lang) = infos.next() {
                             let mut classes = String::with_capacity(info.len() + 10);
                             // The first element in the infostring is treated as the language.
@@ -741,6 +752,7 @@ where
             self_closing: tag.self_closing,
             was_raw: true,
             source_line: Some(line_number_at_offset(self.source, self.current_offset)),
+            hidelines: None,
         };
         fix_html_link(&mut el);
         self.push(Node::Element(el));
