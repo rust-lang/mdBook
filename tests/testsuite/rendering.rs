@@ -102,6 +102,12 @@ fn hidelines_overridden_rust() {
     BookTest::from_dir("rendering/hidelines_overridden_rust").check_all_main_files();
 }
 
+// Checks that the `hidelines` option is never kept in the generated HTML.
+#[test]
+fn hidelines_not_in_html() {
+    BookTest::from_dir("rendering/hidelines_not_in_html").check_all_main_files();
+}
+
 // Tests for code blocks of basic rust code.
 #[test]
 fn language_rust_playground() {
