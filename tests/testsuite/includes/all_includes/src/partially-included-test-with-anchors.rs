@@ -1,7 +1,7 @@
 fn some_other_function() {
-    // ANCHOR: unused-anchor-that-should-be-stripped
-    println!("unused anchor");
-    // ANCHOR_END: unused-anchor-that-should-be-stripped
+    // ANCHOR: function-body-anchor
+    println!("function body here");
+    // ANCHOR_END: function-body-anchor
 }
 
 // ANCHOR: rustdoc-include-anchor
