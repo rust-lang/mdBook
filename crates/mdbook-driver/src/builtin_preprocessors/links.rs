@@ -3,6 +3,7 @@ use self::take_lines::{
     take_rustdoc_include_lines,
 };
 use anyhow::{Context, Result};
+use link_params::IncludeLinksParams;
 use mdbook_core::book::{Book, BookItem};
 use mdbook_core::static_regex;
 use mdbook_core::utils::fs;
@@ -12,6 +13,7 @@ use std::ops::{Bound, Range, RangeBounds, RangeFrom, RangeFull, RangeTo};
 use std::path::{Path, PathBuf};
 use tracing::{error, warn};
 
+mod link_params;
 mod take_lines;
 
 const ESCAPE_CHAR: char = '\\';
@@ -217,9 +219,9 @@ where
 #[derive(PartialEq, Debug, Clone)]
 enum LinkType<'a> {
     Escaped,
-    Include(PathBuf, RangeOrAnchor),
+    Include(PathBuf, RangeOrAnchor, IncludeLinksParams),
     Playground(PathBuf, Vec<&'a str>),
-    RustdocInclude(PathBuf, RangeOrAnchor),
+    RustdocInclude(PathBuf, RangeOrAnchor, IncludeLinksParams),
     Title(&'a str),
     Invalid(String),
 }
@@ -287,9 +289,9 @@ impl<'a> LinkType<'a> {
     fn included_file(&self) -> Option<&Path> {
         match self {
             LinkType::Escaped | LinkType::Invalid(_) => None,
-            LinkType::Include(p, _) => Some(p),
+            LinkType::Include(p, _, _) => Some(p),
             LinkType::Playground(p, _) => Some(p),
-            LinkType::RustdocInclude(p, _) => Some(p),
+            LinkType::RustdocInclude(p, _, _) => Some(p),
             LinkType::Title(_) => None,
         }
     }
@@ -374,7 +376,7 @@ fn parse_quoted_path(after_quote: &str) -> Result<(PathBuf, &str), &'static str>
 /// (backward-compatible split on whitespace).
 fn parse_quoted_or_plain<F>(raw: &str, constructor: F) -> Option<LinkType<'static>>
 where
-    F: FnOnce(PathBuf, RangeOrAnchor) -> LinkType<'static>,
+    F: FnOnce(PathBuf, RangeOrAnchor, IncludeLinksParams) -> LinkType<'static>,
 {
     let trimmed = raw.trim();
     if let Some(quoted) = trimmed.strip_prefix('"') {
@@ -382,7 +384,11 @@ where
             Ok((path, after)) => {
                 let after = after.trim_start();
                 let range_or_anchor = parse_range_or_anchor(after.strip_prefix(':'));
-                Some(constructor(path, range_or_anchor))
+
+                match IncludeLinksParams::parse(after.split_whitespace()) {
+                    Ok(params) => Some(constructor(path, range_or_anchor, params)),
+                    Err(e) => Some(LinkType::Invalid(e)),
+                }
             }
             Err(err) => Some(LinkType::Invalid(err.to_string())),
         }
@@ -392,7 +398,11 @@ where
         let mut parts = file_arg.splitn(2, ':');
         let path = parts.next().unwrap().into();
         let range_or_anchor = parse_range_or_anchor(parts.next());
-        Some(constructor(path, range_or_anchor))
+
+        match IncludeLinksParams::parse(path_props) {
+            Ok(params) => Some(constructor(path, range_or_anchor, params)),
+            Err(e) => Some(LinkType::Invalid(e)),
+        }
     }
 }
 
@@ -479,13 +489,13 @@ impl<'a> Link<'a> {
             LinkType::Invalid(ref msg) => anyhow::bail!("{msg}"),
             // omit the escape char
             LinkType::Escaped => Ok(self.link_text[1..].to_owned()),
-            LinkType::Include(ref pat, ref range_or_anchor) => {
+            LinkType::Include(ref pat, ref range_or_anchor, ref params) => {
                 let target = base.join(pat);
 
                 fs::read_to_string(&target)
                     .map(|s| match range_or_anchor {
-                        RangeOrAnchor::Range(range) => take_lines(&s, range.clone()),
-                        RangeOrAnchor::Anchor(anchor) => take_anchored_lines(&s, anchor),
+                        RangeOrAnchor::Range(range) => take_lines(&s, range.clone(), params),
+                        RangeOrAnchor::Anchor(anchor) => take_anchored_lines(&s, anchor, params),
                     })
                     .with_context(|| {
                         format!(
@@ -495,16 +505,16 @@ impl<'a> Link<'a> {
                         )
                     })
             }
-            LinkType::RustdocInclude(ref pat, ref range_or_anchor) => {
+            LinkType::RustdocInclude(ref pat, ref range_or_anchor, ref params) => {
                 let target = base.join(pat);
 
                 fs::read_to_string(&target)
                     .map(|s| match range_or_anchor {
                         RangeOrAnchor::Range(range) => {
-                            take_rustdoc_include_lines(&s, range.clone())
+                            take_rustdoc_include_lines(&s, range.clone(), params)
                         }
                         RangeOrAnchor::Anchor(anchor) => {
-                            take_rustdoc_include_anchored_lines(&s, anchor)
+                            take_rustdoc_include_anchored_lines(&s, anchor, params)
                         }
                     })
                     .with_context(|| {
