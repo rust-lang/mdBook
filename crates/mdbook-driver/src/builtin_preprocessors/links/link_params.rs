@@ -33,7 +33,7 @@ where
 /// can be used to modify included lines.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(super) struct IncludeLinksParams {
-    strip_start: u16,
+    pub(super) strip_start: u16,
 }
 
 impl IncludeLinksParams {
@@ -49,6 +49,8 @@ impl IncludeLinksParams {
         let mut result = Self::default();
 
         for raw_param in raw_params {
+            let raw_param = raw_param.trim();
+
             if raw_param.is_empty() {
                 continue;
             }
