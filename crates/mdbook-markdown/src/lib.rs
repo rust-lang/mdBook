@@ -40,8 +40,8 @@ impl Default for MarkdownOptions {
     }
 }
 
-/// Creates a new pulldown-cmark parser of the given text.
-pub fn new_cmark_parser<'text>(text: &'text str, options: &MarkdownOptions) -> Parser<'text> {
+/// Returns the pulldown-cmark options used by [`new_cmark_parser`].
+pub fn cmark_parser_options(options: &MarkdownOptions) -> Options {
     let mut opts = Options::empty();
     opts.insert(Options::ENABLE_TABLES);
     opts.insert(Options::ENABLE_FOOTNOTES);
@@ -57,5 +57,10 @@ pub fn new_cmark_parser<'text>(text: &'text str, options: &MarkdownOptions) -> P
     if options.admonitions {
         opts.insert(Options::ENABLE_GFM);
     }
-    Parser::new_ext(text, opts)
+    opts
+}
+
+/// Creates a new pulldown-cmark parser of the given text.
+pub fn new_cmark_parser<'text>(text: &'text str, options: &MarkdownOptions) -> Parser<'text> {
+    Parser::new_ext(text, cmark_parser_options(options))
 }
