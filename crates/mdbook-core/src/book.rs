@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
+use std::convert::Infallible;
 use std::fmt::{self, Display, Formatter};
 use std::ops::{Deref, DerefMut};
 use std::path::PathBuf;
@@ -66,7 +67,18 @@ impl Book {
     where
         F: FnMut(&mut BookItem),
     {
-        for_each_mut(&mut func, &mut self.items);
+        let Ok(()) = self.try_for_each_mut(|item| {
+            func(item);
+            Ok::<_, Infallible>(())
+        });
+    }
+
+    /// Like [`for_each_mut`](Self::for_each_mut), but stops at the first error.
+    pub fn try_for_each_mut<F, E>(&mut self, mut func: F) -> Result<(), E>
+    where
+        F: FnMut(&mut BookItem) -> Result<(), E>,
+    {
+        try_for_each_mut(&mut func, &mut self.items)
     }
 
     /// Recursively apply a closure to each non-draft chapter in the book,
@@ -75,18 +87,22 @@ impl Book {
     where
         F: FnMut(&mut Chapter),
     {
-        for_each_mut(
-            &mut |item| {
-                let BookItem::Chapter(ch) = item else {
-                    return;
-                };
-                if ch.is_draft_chapter() {
-                    return;
-                }
-                func(ch)
-            },
-            &mut self.items,
-        );
+        let Ok(()) = self.try_for_each_chapter_mut(|ch| {
+            func(ch);
+            Ok::<_, Infallible>(())
+        });
+    }
+
+    /// Like [`for_each_chapter_mut`](Self::for_each_chapter_mut), but stops at
+    /// the first error.
+    pub fn try_for_each_chapter_mut<F, E>(&mut self, mut func: F) -> Result<(), E>
+    where
+        F: FnMut(&mut Chapter) -> Result<(), E>,
+    {
+        self.try_for_each_mut(|item| match item {
+            BookItem::Chapter(ch) if !ch.is_draft_chapter() => func(ch),
+            _ => Ok(()),
+        })
     }
 
     /// Recursively collect all chapters in the book as mutable thin references,
@@ -119,18 +135,20 @@ impl Book {
     }
 }
 
-fn for_each_mut<'a, F, I>(func: &mut F, items: I)
+fn try_for_each_mut<'a, F, I, E>(func: &mut F, items: I) -> Result<(), E>
 where
-    F: FnMut(&mut BookItem),
+    F: FnMut(&mut BookItem) -> Result<(), E>,
     I: IntoIterator<Item = &'a mut BookItem>,
 {
     for item in items {
         if let BookItem::Chapter(ch) = item {
-            for_each_mut(func, &mut ch.sub_items);
+            try_for_each_mut(func, &mut ch.sub_items)?;
         }
 
-        func(item);
+        func(item)?;
     }
+
+    Ok(())
 }
 
 /// Collect all chapters in the book.

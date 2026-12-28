@@ -72,6 +72,92 @@ fn for_each_mut_visits_all_items() {
 }
 
 #[test]
+fn try_for_each_mut_visits_all_items() {
+    let mut parent = Chapter::new("Parent", String::new(), "parent.md", Vec::new());
+    parent.sub_items.push(BookItem::Separator);
+    let mut book = Book::new_with_items(vec![BookItem::Chapter(parent)]);
+
+    let result = book.try_for_each_mut(|item| {
+        match item {
+            BookItem::Separator => *item = BookItem::PartTitle("Part 1".into()),
+            BookItem::Chapter(ch) => ch.name.push_str(" [edited]"),
+            BookItem::PartTitle(_) => panic!("unexpected part title"),
+        }
+        Ok::<_, ()>(())
+    });
+
+    assert_eq!(result, Ok(()));
+
+    let parent = book.chapters().next().unwrap();
+    assert_eq!(parent.name, "Parent [edited]");
+    assert_eq!(parent.sub_items, [BookItem::PartTitle("Part 1".into())]);
+}
+
+#[test]
+fn try_for_each_mut_stops_at_nested_error() {
+    let mut parent = Chapter::new("Parent", String::new(), "parent.md", Vec::new());
+    parent.sub_items.push(BookItem::Separator);
+    let mut book = Book::new_with_items(vec![
+        BookItem::Chapter(parent),
+        BookItem::PartTitle("Next".into()),
+    ]);
+
+    // The nested separator is visited before its parent.
+    let result = book.try_for_each_mut(|item| match item {
+        BookItem::Separator => Err("stop"),
+        _ => panic!("visited an item after the error"),
+    });
+
+    assert_eq!(result, Err("stop"));
+}
+
+#[test]
+fn try_for_each_chapter_mut_visits_nested_chapters() {
+    let mut parent = Chapter::new("Parent", String::new(), "parent.md", Vec::new());
+    let child = Chapter::new("Child", String::new(), "child.md", Vec::new());
+    parent.sub_items.push(BookItem::Chapter(child));
+    let mut book = Book::new_with_items(vec![BookItem::Chapter(parent)]);
+
+    let result = book.try_for_each_chapter_mut(|ch| {
+        ch.content.push_str(&ch.name);
+        Ok::<_, ()>(())
+    });
+
+    assert_eq!(result, Ok(()));
+
+    let contents: Vec<_> = book.chapters().map(|ch| ch.content.as_str()).collect();
+    assert_eq!(contents, ["Parent", "Child"]);
+}
+
+#[test]
+fn try_for_each_chapter_mut_stops_at_first_error() {
+    let mut parent = Chapter::new("Parent", String::new(), "parent.md", Vec::new());
+    let mut draft = Chapter::new_draft("Draft", Vec::new());
+    let child = Chapter::new("Child", String::new(), "child.md", Vec::new());
+    draft.sub_items.push(BookItem::Chapter(child));
+    parent.sub_items.push(BookItem::Chapter(draft));
+
+    let next = Chapter::new("Next", String::new(), "next.md", Vec::new());
+    let mut book = Book::new_with_items(vec![BookItem::Chapter(parent), BookItem::Chapter(next)]);
+
+    // Skipping a draft should still visit its non-draft subchapters.
+    let result = book.try_for_each_chapter_mut(|ch| match ch.name.as_str() {
+        "Child" => {
+            ch.content.push_str("updated");
+            Ok(())
+        }
+        "Parent" => Err("stop"),
+        _ => panic!("unexpected chapter: {}", ch.name),
+    });
+
+    assert_eq!(result, Err("stop"));
+
+    // The error should leave the earlier edit intact.
+    let child = book.chapters().find(|ch| ch.name == "Child").unwrap();
+    assert_eq!(child.content, "updated");
+}
+
+#[test]
 fn iterate_over_nested_book_items() {
     let items = vec![
         BookItem::Chapter(Chapter {

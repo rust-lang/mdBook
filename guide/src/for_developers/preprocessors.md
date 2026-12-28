@@ -54,8 +54,9 @@ For example, a custom preprocessor could use the
 [`Book::for_each_mut()`], and then written to `stdout` with the `serde_json`
 crate.
 
-Chapters can be accessed either directly (by recursively iterating over
-chapters) or via the `Book::for_each_mut()` convenience method.
+Chapters can be accessed directly by recursively iterating over them, or
+through the `Book::for_each_mut()` and `Book::try_for_each_mut()` convenience
+methods.
 
 The `chapter.content` is just a string which happens to be markdown. While it's
 entirely possible to use regular expressions or do a manual find & replace,
