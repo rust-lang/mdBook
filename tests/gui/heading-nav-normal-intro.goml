@@ -7,5 +7,9 @@ assert-count: (".header-item", 3)
 assert-count: (".current-header", 1)
 assert-text: (".current-header", "The first heading")
 
-click: "a[href='#and-a-sub-heading']"
+click: "a.header-in-summary[href='#and-a-sub-heading']"
 wait-for-text: (".current-header", "And a sub heading")
+
+// The whole chapter fits in the viewport, so clicking a heading won't scroll.
+click: "a.header[href='#the-second-heading']"
+wait-for-text: (".current-header", "The second heading")

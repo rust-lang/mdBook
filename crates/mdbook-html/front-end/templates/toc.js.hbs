@@ -114,10 +114,10 @@ window.customElements.define('mdbook-sidebar-scrollbox', MDBookSidebarScrollbox)
     // screen, and to slightly offset the behavior when scrolling up vs down.
     let threshold = defaultDownThreshold;
     // This is used to disable updates while scrolling. This is needed when
-    // clicking the header in the sidebar, which triggers a scroll event. It
+    // navigating to a header, which can trigger a scroll event. It
     // is somewhat finicky to detect when the scroll has finished, so this
     // uses a relatively dumb system of disabling scroll updates for a short
-    // time after the click.
+    // time after navigation.
     let disableScroll = false;
     // Array of header elements on the page.
     let headers;
@@ -325,11 +325,26 @@ window.customElements.define('mdbook-sidebar-scrollbox', MDBookSidebarScrollbox)
         updateCurrentHeader();
     }
 
+    // After scrolling away, clicking the same heading again won't fire
+    // hashchange because the URL hasn't changed.
+    function repeatHeadingClick(e) {
+        if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+            return;
+        }
 
-    // When clicking on a header in the sidebar, this adjusts the threshold so
-    // that it is located next to the header. This is so that header becomes
-    // "current".
-    function headerThresholdClick(event) {
+        if (e.currentTarget.hash === window.location.hash) {
+            syncFragment();
+        }
+    }
+
+    // Keep the sidebar in sync with the URL fragment even when the page doesn't scroll.
+    function syncFragment() {
+        const target = document.querySelector(':target');
+        if (!headers?.includes(target)) {
+            reloadCurrentHeader();
+            return;
+        }
+
         // See disableScroll description why this is done.
         disableScroll = true;
         setTimeout(() => {
@@ -340,15 +355,15 @@ window.customElements.define('mdbook-sidebar-scrollbox', MDBookSidebarScrollbox)
         // position.
         requestAnimationFrame(() => {
             requestAnimationFrame(() => {
-                // Closest is needed because if it has child elements like <code>.
-                const a = event.target.closest('a');
-                const href = a.getAttribute('href');
-                const targetId = href.substring(1);
-                const targetElement = document.getElementById(targetId);
-                if (targetElement) {
-                    threshold = targetElement.getBoundingClientRect().bottom;
-                    updateCurrentHeader();
+                const { top, bottom } = target.getBoundingClientRect();
+
+                // The browser may have restored a scroll position away from the target.
+                if (bottom <= 0 || top >= window.innerHeight) {
+                    updateThreshold();
+                } else {
+                    threshold = bottom;
                 }
+                updateCurrentHeader();
             });
         });
     }
@@ -436,7 +451,8 @@ window.customElements.define('mdbook-sidebar-scrollbox', MDBookSidebarScrollbox)
             a.href = '#' + header.id;
             a.classList.add('header-in-summary');
             filterHeader(header.children[0], a);
-            a.addEventListener('click', headerThresholdClick);
+            a.addEventListener('click', repeatHeadingClick);
+            header.children[0].addEventListener('click', repeatHeadingClick);
             const nextHeader = headers[i + 1];
             if (nextHeader !== undefined) {
                 const nextLevel = parseInt(nextHeader.tagName.charAt(1));
@@ -468,6 +484,8 @@ window.customElements.define('mdbook-sidebar-scrollbox', MDBookSidebarScrollbox)
     });
 
     document.addEventListener('DOMContentLoaded', reloadCurrentHeader);
+    window.addEventListener('load', syncFragment);
+    window.addEventListener('hashchange', syncFragment);
     document.addEventListener('scroll', reloadCurrentHeader, { passive: true });
 })();
 
