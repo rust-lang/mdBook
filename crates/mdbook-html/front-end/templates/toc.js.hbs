@@ -326,10 +326,28 @@ window.customElements.define('mdbook-sidebar-scrollbox', MDBookSidebarScrollbox)
     }
 
 
+    // Move the threshold to the heading an anchor points at, so that heading
+    // becomes the current one.
+    function thresholdForAnchor(a) {
+        const href = a.getAttribute('href');
+        const targetId = href.substring(1);
+        const targetElement = document.getElementById(targetId);
+        if (targetElement) {
+            threshold = targetElement.getBoundingClientRect().bottom;
+            updateCurrentHeader();
+        }
+    }
+
     // When clicking on a header in the sidebar, this adjusts the threshold so
     // that it is located next to the header. This is so that header becomes
     // "current".
     function headerThresholdClick(event) {
+        // A modified click opens the link in other tab or window; this page
+        // stays where it is, so its highlight must too.
+        if (event.button !== 0 || event.metaKey || event.ctrlKey
+            || event.shiftKey || event.altKey) {
+            return;
+        }
         // See disableScroll description why this is done.
         disableScroll = true;
         setTimeout(() => {
@@ -341,16 +359,24 @@ window.customElements.define('mdbook-sidebar-scrollbox', MDBookSidebarScrollbox)
         requestAnimationFrame(() => {
             requestAnimationFrame(() => {
                 // Closest is needed because if it has child elements like <code>.
-                const a = event.target.closest('a');
-                const href = a.getAttribute('href');
-                const targetId = href.substring(1);
-                const targetElement = document.getElementById(targetId);
-                if (targetElement) {
-                    threshold = targetElement.getBoundingClientRect().bottom;
-                    updateCurrentHeader();
-                }
+                thresholdForAnchor(event.target.closest('a'));
             });
         });
+    }
+
+    // A fragment change does not scroll a short page, so the scroll handler
+    // never sees it. Follow the URL fragment itself.
+    function headerFromHash() {
+        if (disableScroll) {
+            return;
+        }
+        const a = [...document.querySelectorAll('.header-in-summary')]
+            .find(element => element.getAttribute('href') === window.location.hash);
+        if (a) {
+            thresholdForAnchor(a);
+        } else {
+            reloadCurrentHeader();
+        }
     }
 
     // Takes the nodes from the given head and copies them over to the
@@ -469,6 +495,7 @@ window.customElements.define('mdbook-sidebar-scrollbox', MDBookSidebarScrollbox)
 
     document.addEventListener('DOMContentLoaded', reloadCurrentHeader);
     document.addEventListener('scroll', reloadCurrentHeader, { passive: true });
+    window.addEventListener('hashchange', headerFromHash);
 })();
 
 {{/if}}
