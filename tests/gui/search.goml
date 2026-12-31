@@ -86,3 +86,7 @@ assert-window-property-false: ({"location": "highlight=kale"}, CONTAINS)
 // search params, and if the query param were not removed, highlights would appear again.
 click: 'main h1 a'
 assert-false: '[data-markjs="true"]'
+
+// Angle brackets in headings should appear literally in search breadcrumbs.
+go-to: |DOC_PATH| + "search/index.html?search=hostname"
+wait-for-text: ("#mdbook-searchresults a", "Chapter 1 » hosts.<name>.address")
