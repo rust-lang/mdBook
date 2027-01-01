@@ -4,7 +4,7 @@
 use mdbook_preprocessor::book::{Book, Chapter};
 use mdbook_preprocessor::errors::Result;
 use mdbook_preprocessor::{Preprocessor, PreprocessorContext};
-use pulldown_cmark::{Event, Parser, Tag, TagEnd};
+use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use std::io;
 
 fn main() {
@@ -58,7 +58,7 @@ fn remove_emphasis(num_removed_items: &mut usize, chapter: &mut Chapter) -> Resu
         _ => true,
     });
 
-    Ok(pulldown_cmark_to_cmark::cmark(events, &mut buf).map(|_| buf)?)
+    Ok(pulldown_cmark_to_cmark::cmark(events, &mut buf, Options::empty()).map(|_| buf)?)
 }
 // ANCHOR_END: remove_emphasis
 

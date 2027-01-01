@@ -8,11 +8,10 @@ use ignore::gitignore::Gitignore;
 use mdbook_driver::MDBook;
 use pathdiff::diff_paths;
 use std::collections::HashMap;
-use std::fs::FileType;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 use tracing::{debug, error, info, trace, warn};
-use walkdir::WalkDir;
+use walkdir::{FileType, WalkDir};
 
 /// Calls the closure when a book source file is changed, blocking indefinitely.
 pub fn rebuild_on_change(
