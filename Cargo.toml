@@ -68,7 +68,7 @@ topological-sort = "0.3.0"
 tower-http = "0.7.0"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
-walkdir = "2.5.0"
+walkdir = "3.0.0"
 
 [package]
 name = "mdbook"
