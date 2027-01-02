@@ -1,0 +1,36 @@
+// The sidebar heading highlight follows the URL fragment even when the page
+// does not scroll, and a sidebar heading opened elsewhere leaves it alone.
+
+set-window-size: (1400, 800)
+
+// A heading named by the fragment is the current one on load.
+go-to: |DOC_PATH| + "sidebar-heading-sync/short.html#second-heading"
+wait-for-text: (".current-header", "Second heading")
+
+// A link in the content changes the fragment without scrolling the page.
+go-to: |DOC_PATH| + "sidebar-heading-sync/short.html"
+assert-text: (".current-header", "First heading")
+click: "main a[href='#second-heading']"
+wait-for-text: (".current-header", "Second heading")
+
+// Going back drops the fragment, and the highlight follows it back.
+history-go-back:
+wait-for-text: (".current-header", "First heading")
+
+// A modified click on a sidebar heading opens it in another tab or window.
+// This page stays put, so its heading highlight must stay too.
+go-to: |DOC_PATH| + "sidebar-heading-sync/short.html"
+assert-text: (".current-header", "First heading")
+key-down-then-up: ("Control", block {
+    click: "a.header-in-summary[href='#second-heading']"
+})
+wait-for: 500
+assert-text: (".current-header", "First heading")
+
+go-to: |DOC_PATH| + "sidebar-heading-sync/short.html"
+assert-text: (".current-header", "First heading")
+key-down-then-up: ("Shift", block {
+    click: "a.header-in-summary[href='#second-heading']"
+})
+wait-for: 500
+assert-text: (".current-header", "First heading")
