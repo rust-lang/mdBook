@@ -1,0 +1,12 @@
+// Reloading should highlight the heading at the restored scroll position.
+set-window-size: (1400, 800)
+go-to: |DOC_PATH| + "heading-nav/current-to-bottom.html#first-header"
+wait-for-text: (".current-header", "First header")
+
+// mdBook ignores scroll events for 100ms after navigating to a heading.
+wait-for: 200
+scroll-to: "#scroll-to-25"
+wait-for-text: (".current-header", "Fifth header")
+
+reload:
+wait-for-text: (".current-header", "Fifth header")

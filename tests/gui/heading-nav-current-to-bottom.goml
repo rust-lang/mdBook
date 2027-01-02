@@ -56,3 +56,11 @@ scroll-to: "#scroll-to-24"
 assert-text: (".current-header", "Second sub-header")
 scroll-to: "#scroll-to-25"
 wait-for-text: (".current-header", "Fifth header")
+
+// Clicking the same fragment after scrolling away doesn't fire hashchange.
+click: "a.header-in-summary[href='#third-header']"
+wait-for-text: (".current-header", "Third header")
+scroll-to: (0, 0)
+wait-for-text: (".current-header", "First header")
+click: "a.header-in-summary[href='#third-header']"
+wait-for-text: (".current-header", "Third header")

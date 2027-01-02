@@ -1,0 +1,10 @@
+// The chapter fits in the viewport, so fragment navigation doesn't scroll.
+set-window-size: (1400, 800)
+go-to: |DOC_PATH| + "heading-nav/normal-intro.html#the-second-heading"
+wait-for-text: (".current-header", "The second heading")
+
+click: "a.header-in-summary[href='#and-a-sub-heading']"
+wait-for-text: (".current-header", "And a sub heading")
+
+history-go-back:
+wait-for-text: (".current-header", "The second heading")

@@ -1,0 +1,23 @@
+set-window-size: (1400, 800)
+go-to: |DOC_PATH| + "heading-nav/current-to-bottom.html"
+
+// Scroll away and back to the bottom so Fifth is highlighted but the URL still points to Third.
+click: "a.header-in-summary[href='#third-header']"
+wait-for-text: (".current-header", "Third header")
+
+scroll-to: (0, 0)
+wait-for-text: (".current-header", "First header")
+scroll-to: "#scroll-to-25"
+wait-for-text: (".current-header", "Fifth header")
+
+// Opening Third in another window should leave Fifth highlighted.
+key-down-then-up: ("Shift", block {
+    click: "a.header-in-summary[href='#third-header']"
+})
+
+assert-document-property: ({"URL": |DOC_PATH| + "heading-nav/current-to-bottom.html#third-header"})
+assert-text: (".current-header", "Fifth header")
+
+// A regular click on the same link should highlight Third.
+click: "a.header-in-summary[href='#third-header']"
+wait-for-text: (".current-header", "Third header")
