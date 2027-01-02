@@ -493,7 +493,7 @@ window.customElements.define('mdbook-sidebar-scrollbox', MDBookSidebarScrollbox)
         activeItemSpan.after(onThisPage);
     });
 
-    document.addEventListener('DOMContentLoaded', reloadCurrentHeader);
+    document.addEventListener('DOMContentLoaded', headerFromHash);
     document.addEventListener('scroll', reloadCurrentHeader, { passive: true });
     window.addEventListener('hashchange', headerFromHash);
 })();
