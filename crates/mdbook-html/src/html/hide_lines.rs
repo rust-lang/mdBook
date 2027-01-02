@@ -15,18 +15,16 @@ pub(crate) fn hide_lines(
     let mut node = tree.get_mut(code_id).unwrap();
     let el = node.value().as_element().unwrap();
 
-    let classes: Vec<_> = el.attr("class").unwrap_or_default().split(' ').collect();
-    let language = classes
-        .iter()
+    let language = el
+        .attr("class")
+        .unwrap_or_default()
+        .split(' ')
         .filter_map(|cls| cls.strip_prefix("language-"))
+        // FIXME: Should we emit a warning that other languages will be ignored?
         .next()
         .unwrap_or_default()
         .to_string();
-    let hideline_info = classes
-        .iter()
-        .filter_map(|cls| cls.strip_prefix("hidelines="))
-        .map(|prefix| prefix.to_string())
-        .next();
+    let hideline_info = el.hidelines.clone();
 
     if let Some(mut child) = node.first_child()
         && let Node::Text(text) = child.value()
