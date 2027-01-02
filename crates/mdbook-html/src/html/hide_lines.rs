@@ -54,7 +54,7 @@ pub(crate) fn hide_lines(
 
 /// Wraps hidden lines in a `<span>` specifically for Rust code blocks.
 fn hide_lines_rust(text: &StrTendril) -> Tree<Node> {
-    static_regex!(BORING_LINES_REGEX, r"^(\s*)#(.?)(.*)$");
+    static_regex!(HIDDEN_LINES_REGEX, r"^(\s*)#(.?)(.*)$");
 
     let mut tree = Tree::new(Node::Fragment);
     let mut root = tree.root_mut();
@@ -62,7 +62,7 @@ fn hide_lines_rust(text: &StrTendril) -> Tree<Node> {
     while let Some(line) = lines.next() {
         // Don't include newline on the last line.
         let newline = if lines.peek().is_none() { "" } else { "\n" };
-        if let Some(caps) = BORING_LINES_REGEX.captures(line) {
+        if let Some(caps) = HIDDEN_LINES_REGEX.captures(line) {
             if &caps[2] == "#" {
                 root.append(Node::Text(
                     format!("{}{}{}{newline}", &caps[1], &caps[2], &caps[3]).into(),
@@ -70,7 +70,7 @@ fn hide_lines_rust(text: &StrTendril) -> Tree<Node> {
                 continue;
             } else if matches!(&caps[2], "" | " ") {
                 let mut span = Element::new("span");
-                span.insert_attr("class", "boring".into());
+                span.insert_attr("class", "hidden-code".into());
                 let mut span = root.append(Node::Element(span));
                 span.append(Node::Text(
                     format!("{}{}{newline}", &caps[1], &caps[3]).into(),
@@ -92,7 +92,7 @@ fn hide_lines_with_prefix(content: &str, prefix: &str) -> Tree<Node> {
             let pos = line.find(prefix).unwrap();
             let (ws, rest) = (&line[..pos], &line[pos + prefix.len()..]);
             let mut span = Element::new("span");
-            span.insert_attr("class", "boring".into());
+            span.insert_attr("class", "hidden-code".into());
             let mut span = root.append(Node::Element(span));
             span.append(Node::Text(format!("{ws}{rest}\n").into()));
         } else {

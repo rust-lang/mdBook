@@ -111,34 +111,34 @@ fn language_rust_playground() {
             .change_file("src/chapter_1.md", &format!("```rust {info}\n{input}\n```"))
             .check_main_file("book/chapter_1.html", expected);
     }
-    // No-main should be wrapped in `fn main` boring lines.
+    // No-main should be wrapped in `fn main` hidden lines.
     expect(
         "x()",
         "",
         str![[r#"
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
+<pre class="playground"><code class="language-rust"><span class="hidden-code">#![allow(unused)]
+</span><span class="hidden-code">fn main() {
 </span>x()
-<span class="boring">}</span></code></pre>
+<span class="hidden-code">}</span></code></pre>
 "#]],
     );
-    // `fn main` should not be wrapped, not boring.
+    // `fn main` should not be wrapped, not hidden.
     expect(
         "fn main() {}",
         "",
         str![[r#"<pre class="playground"><code class="language-rust">fn main() {}</code></pre>"#]],
     );
-    // Lines starting with `#` are boring.
+    // Lines starting with `#` are hidden.
     expect(
         "let s = \"foo\n # bar\n\";",
         "editable",
         str![[r#"
 <pre class="playground"><code class="language-rust editable">let s = "foo
-<span class="boring"> bar
+<span class="hidden-code"> bar
 </span>";</code></pre>
 "#]],
     );
-    // `##` is not boring and is used as an escape.
+    // `##` is not hidden and is used as an escape.
     expect(
         "let s = \"foo\n ## bar\n\";",
         "editable",
@@ -148,26 +148,26 @@ fn language_rust_playground() {
 ";</code></pre>
 "#]],
     );
-    // `#` on a line by itself is boring.
+    // `#` on a line by itself is hidden.
     expect(
         "let s = \"foo\n # bar\n#\n\";",
         "editable",
         str![[r#"
 <pre class="playground"><code class="language-rust editable">let s = "foo
-<span class="boring"> bar
-</span><span class="boring">
+<span class="hidden-code"> bar
+</span><span class="hidden-code">
 </span>";</code></pre>
 "#]],
     );
-    // `#` must be followed by a space to be boring.
+    // `#` must be followed by a space to be hidden.
     expect(
         "#x;",
         "",
         str![[r#"
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
+<pre class="playground"><code class="language-rust"><span class="hidden-code">#![allow(unused)]
+</span><span class="hidden-code">fn main() {
 </span>#x;
-<span class="boring">}</span></code></pre>
+<span class="hidden-code">}</span></code></pre>
 "#]],
     );
 
@@ -178,11 +178,11 @@ fn language_rust_playground() {
         "ignore",
         str![[r#"
 <pre><code class="language-rust ignore">let s = "foo
-<span class="boring"> bar
+<span class="hidden-code"> bar
 </span>";</code></pre>
 "#]],
     );
-    // Inner attributes and normal attributes are not boring.
+    // Inner attributes and normal attributes are not hidden.
     expect(
         "#![no_std]\nlet s = \"foo\";\n #[some_attr]",
         "editable",
@@ -215,12 +215,12 @@ fn code_block_in_list() {
 <ul>
 <li>
 <p>inside list</p>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
-</span><span class="boring">fn main() {
+<pre class="playground"><code class="language-rust"><span class="hidden-code">#![allow(unused)]
+</span><span class="hidden-code">fn main() {
 </span>fn foo() {
   let x = 1;
 }
-<span class="boring">}</span></code></pre>
+<span class="hidden-code">}</span></code></pre>
 </li>
 </ul>
 "#]],

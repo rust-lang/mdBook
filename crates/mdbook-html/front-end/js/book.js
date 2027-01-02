@@ -212,17 +212,16 @@ function mdbook_something_else_has_focus(e) {
     });
 
     Array.from(document.querySelectorAll('code.hljs')).forEach(function(block) {
-
-        const lines = Array.from(block.querySelectorAll('.boring'));
+        const lines = Array.from(block.querySelectorAll('.hidden-code'));
         // If no lines were hidden, return
         if (!lines.length) {
             return;
         }
-        block.classList.add('hide-boring');
+        block.classList.add('hide-hidden-code');
 
         const buttons = document.createElement('div');
         buttons.className = 'buttons';
-        buttons.innerHTML = '<button title="Show hidden lines" \
+        buttons.innerHTML = '<button class="toggle-hidden-display" title="Show hidden lines" \
 aria-label="Show hidden lines"></button>';
         buttons.firstChild.innerHTML = document.getElementById('fa-eye').innerHTML;
 
@@ -230,19 +229,19 @@ aria-label="Show hidden lines"></button>';
         const pre_block = block.parentNode;
         pre_block.insertBefore(buttons, pre_block.firstChild);
 
-        buttons.firstChild.addEventListener('click', function(e) {
+        buttons.firstChild.addEventListener('click', function() {
             if (this.title === 'Show hidden lines') {
                 this.innerHTML = document.getElementById('fa-eye-slash').innerHTML;
                 this.title = 'Hide lines';
-                this.setAttribute('aria-label', e.target.title);
+                this.setAttribute('aria-label', this.title);
 
-                block.classList.remove('hide-boring');
+                block.classList.remove('hide-hidden-code');
             } else if (this.title === 'Hide lines') {
                 this.innerHTML = document.getElementById('fa-eye').innerHTML;
                 this.title = 'Show hidden lines';
-                this.setAttribute('aria-label', e.target.title);
+                this.setAttribute('aria-label', this.title);
 
-                block.classList.add('hide-boring');
+                block.classList.add('hide-hidden-code');
             }
         });
     });

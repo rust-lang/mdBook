@@ -1,0 +1,5 @@
+[book]
+title = "hidden-code"
+
+[output.html.code.hidelines]
+python = "~"

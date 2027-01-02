@@ -1,32 +1,32 @@
 <h1 id="hide-lines"><a class="header" href="#hide-lines">Hide Lines</a></h1>
-<pre><code class="language-python"><span class="boring">hidden()
+<pre><code class="language-python"><span class="hidden-code">hidden()
 </span>nothidden():
-<span class="boring">    hidden()
-</span><span class="boring">    hidden()
+<span class="hidden-code">    hidden()
+</span><span class="hidden-code">    hidden()
 </span>    nothidden()
 </code></pre>
-<pre><code class="language-python hidelines=!!!"><span class="boring">hidden()
+<pre><code class="language-python hidelines=!!!"><span class="hidden-code">hidden()
 </span>nothidden():
-<span class="boring">    hidden()
-</span><span class="boring">    hidden()
+<span class="hidden-code">    hidden()
+</span><span class="hidden-code">    hidden()
 </span>    nothidden()
 </code></pre>
-<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+<pre class="playground"><code class="language-rust"><span class="hidden-code">#![allow(unused)]
 </span>#![allow(something)]
-<span class="boring">fn main() {
-</span><span class="boring">
+<span class="hidden-code">fn main() {
+</span><span class="hidden-code">
 </span>#hidden();
-<span class="boring">hidden();
+<span class="hidden-code">hidden();
 </span># not_hidden();
 #[not_hidden]
 not_hidden();
-<span class="boring">}</span></code></pre>
+<span class="hidden-code">}</span></code></pre>
 <pre class="playground"><code class="language-rust hidelines=!!!"># #![allow(unused)]
 # fn main() {
-<span class="boring">hidden();
+<span class="hidden-code">hidden();
 </span>nothidden();
-<span class="boring">    hidden();
-</span><span class="boring">    hidden();
+<span class="hidden-code">    hidden();
+</span><span class="hidden-code">    hidden();
 </span>    nothidden();
 # }
 </code></pre>

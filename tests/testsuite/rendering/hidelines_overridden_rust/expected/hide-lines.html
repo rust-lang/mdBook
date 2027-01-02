@@ -1,27 +1,27 @@
 <h1 id="hide-lines"><a class="header" href="#hide-lines">Hide Lines</a></h1>
-<pre><code class="language-python"><span class="boring">hidden()
+<pre><code class="language-python"><span class="hidden-code">hidden()
 </span>nothidden():
-<span class="boring">    hidden()
-</span><span class="boring">    hidden()
+<span class="hidden-code">    hidden()
+</span><span class="hidden-code">    hidden()
 </span>    nothidden()
 </code></pre>
-<pre><code class="language-python hidelines=!!!"><span class="boring">hidden()
+<pre><code class="language-python hidelines=!!!"><span class="hidden-code">hidden()
 </span>nothidden():
-<span class="boring">    hidden()
-</span><span class="boring">    hidden()
+<span class="hidden-code">    hidden()
+</span><span class="hidden-code">    hidden()
 </span>    nothidden()
 </code></pre>
 <pre><code class="language-rust">#![allow(something)]
-<span class="boring">hidden();
-</span><span class="boring"> hidden();
+<span class="hidden-code">hidden();
+</span><span class="hidden-code"> hidden();
 </span> not_hidden();
-<span class="boring"> hidden();
+<span class="hidden-code"> hidden();
 </span>#[not_hidden]
 not_hidden();
 </code></pre>
-<pre><code class="language-rust hidelines=!!!"><span class="boring">hidden();
+<pre><code class="language-rust hidelines=!!!"><span class="hidden-code">hidden();
 </span>nothidden();
-<span class="boring">    hidden();
-</span><span class="boring">    hidden();
+<span class="hidden-code">    hidden();
+</span><span class="hidden-code">    hidden();
 </span>    nothidden();
 </code></pre>
