@@ -189,3 +189,44 @@ fn summary_with_markdown_formatting() {
 "#]],
         );
 }
+
+#[test]
+fn test_chapter_numbering() {
+    let top_level = &[
+        "With Readme",
+        "Deep Nest 1",
+        "Prefix 1",
+        "Prefix 2",
+        "Suffix 1",
+        "Suffix 2",
+    ];
+    let second_level = &["Nested Index", "Nested two", "Deep Nest 2", "Deep Nest 3"];
+
+    let mut test = BookTest::from_dir("toc/basic_toc");
+    test.change_file(
+        "book.toml",
+        r#"
+[output.html]
+chapter-numbering = false
+      "#,
+    );
+    test.build();
+    let html = test.toc_js_html();
+    let doc = Document::from(html.as_str());
+    let mut should_be = Vec::from(top_level);
+    should_be.extend(second_level);
+    should_be.sort();
+
+    let pred = descendants!(
+        Class("chapter"),
+        Name("li"),
+        Name("a").and(Class("toggle").not())
+    );
+
+    let mut children: Vec<_> = doc
+        .find(pred)
+        .map(|elem| elem.text().trim().to_string())
+        .collect();
+    children.sort();
+    assert_eq!(should_be, children);
+}
