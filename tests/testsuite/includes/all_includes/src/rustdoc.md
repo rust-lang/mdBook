@@ -3,7 +3,7 @@
 ## Rustdoc include adds the rest of the file as hidden
 
 ```rust
-{{#rustdoc_include partially-included-test.rs:5:7}}
+{{#rustdoc_include partially-included-test.rs:5:8}}
 ```
 
 ## Rustdoc include works with anchors too

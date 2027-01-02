@@ -3,6 +3,7 @@ use self::take_lines::{
     take_rustdoc_include_lines,
 };
 use anyhow::{Context, Result};
+use link_params::IncludeLinksParams;
 use mdbook_core::book::{Book, BookItem};
 use mdbook_core::static_regex;
 use mdbook_core::utils::fs;
@@ -12,6 +13,7 @@ use std::ops::{Bound, Range, RangeBounds, RangeFrom, RangeFull, RangeTo};
 use std::path::{Path, PathBuf};
 use tracing::{error, warn};
 
+mod link_params;
 mod take_lines;
 
 const ESCAPE_CHAR: char = '\\';
@@ -217,9 +219,9 @@ where
 #[derive(PartialEq, Debug, Clone)]
 enum LinkType<'a> {
     Escaped,
-    Include(PathBuf, RangeOrAnchor),
+    Include(PathBuf, RangeOrAnchor, IncludeLinksParams),
     Playground(PathBuf, Vec<&'a str>),
-    RustdocInclude(PathBuf, RangeOrAnchor),
+    RustdocInclude(PathBuf, RangeOrAnchor, IncludeLinksParams),
     Title(&'a str),
     Invalid(String),
 }
@@ -287,9 +289,9 @@ impl<'a> LinkType<'a> {
     fn included_file(&self) -> Option<&Path> {
         match self {
             LinkType::Escaped | LinkType::Invalid(_) => None,
-            LinkType::Include(p, _) => Some(p),
+            LinkType::Include(p, _, _) => Some(p),
             LinkType::Playground(p, _) => Some(p),
-            LinkType::RustdocInclude(p, _) => Some(p),
+            LinkType::RustdocInclude(p, _, _) => Some(p),
             LinkType::Title(_) => None,
         }
     }
@@ -374,15 +376,26 @@ fn parse_quoted_path(after_quote: &str) -> Result<(PathBuf, &str), &'static str>
 /// (backward-compatible split on whitespace).
 fn parse_quoted_or_plain<F>(raw: &str, constructor: F) -> Option<LinkType<'static>>
 where
-    F: FnOnce(PathBuf, RangeOrAnchor) -> LinkType<'static>,
+    F: FnOnce(PathBuf, RangeOrAnchor, IncludeLinksParams) -> LinkType<'static>,
 {
     let trimmed = raw.trim();
     if let Some(quoted) = trimmed.strip_prefix('"') {
         match parse_quoted_path(quoted) {
             Ok((path, after)) => {
                 let after = after.trim_start();
-                let range_or_anchor = parse_range_or_anchor(after.strip_prefix(':'));
-                Some(constructor(path, range_or_anchor))
+                let mut all_params = after.split_whitespace();
+
+                let range_or_anchor = if after.starts_with(":") {
+                    let range_param = all_params.next().and_then(|param| param.strip_prefix(':'));
+                    parse_range_or_anchor(range_param)
+                } else {
+                    parse_range_or_anchor(None)
+                };
+
+                match IncludeLinksParams::parse(all_params) {
+                    Ok(params) => Some(constructor(path, range_or_anchor, params)),
+                    Err(e) => Some(LinkType::Invalid(e)),
+                }
             }
             Err(err) => Some(LinkType::Invalid(err.to_string())),
         }
@@ -392,7 +405,11 @@ where
         let mut parts = file_arg.splitn(2, ':');
         let path = parts.next().unwrap().into();
         let range_or_anchor = parse_range_or_anchor(parts.next());
-        Some(constructor(path, range_or_anchor))
+
+        match IncludeLinksParams::parse(path_props) {
+            Ok(params) => Some(constructor(path, range_or_anchor, params)),
+            Err(e) => Some(LinkType::Invalid(e)),
+        }
     }
 }
 
@@ -479,13 +496,13 @@ impl<'a> Link<'a> {
             LinkType::Invalid(ref msg) => anyhow::bail!("{msg}"),
             // omit the escape char
             LinkType::Escaped => Ok(self.link_text[1..].to_owned()),
-            LinkType::Include(ref pat, ref range_or_anchor) => {
+            LinkType::Include(ref pat, ref range_or_anchor, ref params) => {
                 let target = base.join(pat);
 
                 fs::read_to_string(&target)
                     .map(|s| match range_or_anchor {
-                        RangeOrAnchor::Range(range) => take_lines(&s, range.clone()),
-                        RangeOrAnchor::Anchor(anchor) => take_anchored_lines(&s, anchor),
+                        RangeOrAnchor::Range(range) => take_lines(&s, range.clone(), params),
+                        RangeOrAnchor::Anchor(anchor) => take_anchored_lines(&s, anchor, params),
                     })
                     .with_context(|| {
                         format!(
@@ -495,16 +512,16 @@ impl<'a> Link<'a> {
                         )
                     })
             }
-            LinkType::RustdocInclude(ref pat, ref range_or_anchor) => {
+            LinkType::RustdocInclude(ref pat, ref range_or_anchor, ref params) => {
                 let target = base.join(pat);
 
                 fs::read_to_string(&target)
                     .map(|s| match range_or_anchor {
                         RangeOrAnchor::Range(range) => {
-                            take_rustdoc_include_lines(&s, range.clone())
+                            take_rustdoc_include_lines(&s, range.clone(), params)
                         }
                         RangeOrAnchor::Anchor(anchor) => {
-                            take_rustdoc_include_anchored_lines(&s, anchor)
+                            take_rustdoc_include_anchored_lines(&s, anchor, params)
                         }
                     })
                     .with_context(|| {
@@ -697,7 +714,8 @@ mod tests {
                 end_index: 48,
                 link_type: LinkType::Include(
                     PathBuf::from("file.rs"),
-                    RangeOrAnchor::Range(LineRange::from(9..20))
+                    RangeOrAnchor::Range(LineRange::from(9..20)),
+                    Default::default(),
                 ),
                 link_text: "{{#include file.rs:10:20}}",
             }]
@@ -716,7 +734,8 @@ mod tests {
                 end_index: 45,
                 link_type: LinkType::Include(
                     PathBuf::from("file.rs"),
-                    RangeOrAnchor::Range(LineRange::from(9..10))
+                    RangeOrAnchor::Range(LineRange::from(9..10)),
+                    Default::default(),
                 ),
                 link_text: "{{#include file.rs:10}}",
             }]
@@ -735,7 +754,8 @@ mod tests {
                 end_index: 46,
                 link_type: LinkType::Include(
                     PathBuf::from("file.rs"),
-                    RangeOrAnchor::Range(LineRange::from(9..))
+                    RangeOrAnchor::Range(LineRange::from(9..)),
+                    Default::default(),
                 ),
                 link_text: "{{#include file.rs:10:}}",
             }]
@@ -754,7 +774,8 @@ mod tests {
                 end_index: 46,
                 link_type: LinkType::Include(
                     PathBuf::from("file.rs"),
-                    RangeOrAnchor::Range(LineRange::from(..20))
+                    RangeOrAnchor::Range(LineRange::from(..20)),
+                    Default::default(),
                 ),
                 link_text: "{{#include file.rs::20}}",
             }]
@@ -773,7 +794,8 @@ mod tests {
                 end_index: 44,
                 link_type: LinkType::Include(
                     PathBuf::from("file.rs"),
-                    RangeOrAnchor::Range(LineRange::from(..))
+                    RangeOrAnchor::Range(LineRange::from(..)),
+                    Default::default(),
                 ),
                 link_text: "{{#include file.rs::}}",
             }]
@@ -792,7 +814,8 @@ mod tests {
                 end_index: 42,
                 link_type: LinkType::Include(
                     PathBuf::from("file.rs"),
-                    RangeOrAnchor::Range(LineRange::from(..))
+                    RangeOrAnchor::Range(LineRange::from(..)),
+                    Default::default(),
                 ),
                 link_text: "{{#include file.rs}}",
             }]
@@ -811,6 +834,7 @@ mod tests {
                 link_type: LinkType::Include(
                     PathBuf::from("fila a.md"),
                     RangeOrAnchor::Range(LineRange::from(..)),
+                    Default::default(),
                 ),
                 link_text: "{{#include \"fila a.md\"}}",
             }]
@@ -829,6 +853,7 @@ mod tests {
                 link_type: LinkType::Include(
                     PathBuf::from("fila a.md"),
                     RangeOrAnchor::Range(LineRange::from(0..2)),
+                    Default::default(),
                 ),
                 link_text: "{{#include \"fila a.md\":1:2}}",
             }]
@@ -847,6 +872,7 @@ mod tests {
                 link_type: LinkType::RustdocInclude(
                     PathBuf::from("fila a.rs"),
                     RangeOrAnchor::Range(LineRange::from(..)),
+                    Default::default(),
                 ),
                 link_text: "{{#rustdoc_include \"fila a.rs\"}}",
             }]
@@ -865,6 +891,7 @@ mod tests {
                 link_type: LinkType::RustdocInclude(
                     PathBuf::from("fila a.rs"),
                     RangeOrAnchor::Range(LineRange::from(0..5)),
+                    Default::default(),
                 ),
                 link_text: "{{#rustdoc_include \"fila a.rs\":1:5}}",
             }]
@@ -916,6 +943,7 @@ mod tests {
                 link_type: LinkType::Include(
                     PathBuf::from("file \"name\".md"),
                     RangeOrAnchor::Range(LineRange::from(..)),
+                    Default::default(),
                 ),
                 link_text: "{{#include \"file \\\"name\\\".md\"}}",
             }]
@@ -934,7 +962,8 @@ mod tests {
                 end_index: 49,
                 link_type: LinkType::Include(
                     PathBuf::from("file.rs"),
-                    RangeOrAnchor::Anchor(String::from("anchor"))
+                    RangeOrAnchor::Anchor(String::from("anchor")),
+                    Default::default(),
                 ),
                 link_text: "{{#include file.rs:anchor}}",
             }]
@@ -1004,7 +1033,8 @@ mod tests {
                 end_index: 61,
                 link_type: LinkType::Include(
                     PathBuf::from("file.rs"),
-                    RangeOrAnchor::Range(LineRange::from(..))
+                    RangeOrAnchor::Range(LineRange::from(..)),
+                    Default::default(),
                 ),
                 link_text: "{{#include file.rs}}",
             }
@@ -1039,7 +1069,28 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary"),
-                RangeOrAnchor::Range(LineRange::from(RangeFull))
+                RangeOrAnchor::Range(LineRange::from(RangeFull)),
+                Default::default(),
+            )
+        );
+    }
+
+    #[test]
+    fn parse_without_colon_and_with_params_includes_all() {
+        let link_type = parse_include_path("arbitrary strip_start:4").unwrap();
+        assert_eq!(
+            link_type,
+            LinkType::Include(
+                PathBuf::from("arbitrary"),
+                RangeOrAnchor::Range(LineRange::from(RangeFull)),
+                #[allow(
+                    clippy::needless_update,
+                    reason = "Avoid broken test when add new parameters"
+                )]
+                IncludeLinksParams {
+                    strip_start: 4,
+                    ..Default::default()
+                },
             )
         );
     }
@@ -1051,7 +1102,28 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary"),
-                RangeOrAnchor::Range(LineRange::from(RangeFull))
+                RangeOrAnchor::Range(LineRange::from(RangeFull)),
+                Default::default(),
+            )
+        );
+    }
+
+    #[test]
+    fn parse_with_nothing_after_colon_and_param_includes_all() {
+        let link_type = parse_include_path("arbitrary: strip_start:4").unwrap();
+        assert_eq!(
+            link_type,
+            LinkType::Include(
+                PathBuf::from("arbitrary"),
+                RangeOrAnchor::Range(LineRange::from(RangeFull)),
+                #[allow(
+                    clippy::needless_update,
+                    reason = "Avoid broken test when add new parameters"
+                )]
+                IncludeLinksParams {
+                    strip_start: 4,
+                    ..Default::default()
+                },
             )
         );
     }
@@ -1063,7 +1135,8 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary"),
-                RangeOrAnchor::Range(LineRange::from(RangeFull))
+                RangeOrAnchor::Range(LineRange::from(RangeFull)),
+                Default::default(),
             )
         );
     }
@@ -1075,7 +1148,8 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary"),
-                RangeOrAnchor::Range(LineRange::from(RangeFull))
+                RangeOrAnchor::Range(LineRange::from(RangeFull)),
+                Default::default(),
             )
         );
     }
@@ -1087,7 +1161,8 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary"),
-                RangeOrAnchor::Range(LineRange::from(4..5))
+                RangeOrAnchor::Range(LineRange::from(4..5)),
+                Default::default(),
             )
         );
     }
@@ -1099,7 +1174,8 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary"),
-                RangeOrAnchor::Range(LineRange::from(0..1))
+                RangeOrAnchor::Range(LineRange::from(0..1)),
+                Default::default(),
             )
         );
     }
@@ -1111,7 +1187,8 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary"),
-                RangeOrAnchor::Range(LineRange::from(0..1))
+                RangeOrAnchor::Range(LineRange::from(0..1)),
+                Default::default(),
             )
         );
     }
@@ -1123,7 +1200,28 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary"),
-                RangeOrAnchor::Range(LineRange::from(4..))
+                RangeOrAnchor::Range(LineRange::from(4..)),
+                Default::default(),
+            )
+        );
+    }
+
+    #[test]
+    fn parse_start_only_range_and_params() {
+        let link_type = parse_include_path("arbitrary:5: strip_start:4").unwrap();
+        assert_eq!(
+            link_type,
+            LinkType::Include(
+                PathBuf::from("arbitrary"),
+                RangeOrAnchor::Range(LineRange::from(4..)),
+                #[allow(
+                    clippy::needless_update,
+                    reason = "Avoid broken test when add new parameters"
+                )]
+                IncludeLinksParams {
+                    strip_start: 4,
+                    ..Default::default()
+                },
             )
         );
     }
@@ -1135,7 +1233,8 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary"),
-                RangeOrAnchor::Range(LineRange::from(4..))
+                RangeOrAnchor::Range(LineRange::from(4..)),
+                Default::default(),
             )
         );
     }
@@ -1147,7 +1246,28 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary"),
-                RangeOrAnchor::Range(LineRange::from(..5))
+                RangeOrAnchor::Range(LineRange::from(..5)),
+                Default::default(),
+            )
+        );
+    }
+
+    #[test]
+    fn parse_end_only_range_and_param() {
+        let link_type = parse_include_path("arbitrary::5 strip_start:4").unwrap();
+        assert_eq!(
+            link_type,
+            LinkType::Include(
+                PathBuf::from("arbitrary"),
+                RangeOrAnchor::Range(LineRange::from(..5)),
+                #[allow(
+                    clippy::needless_update,
+                    reason = "Avoid broken test when add new parameters"
+                )]
+                IncludeLinksParams {
+                    strip_start: 4,
+                    ..Default::default()
+                },
             )
         );
     }
@@ -1159,7 +1279,8 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary"),
-                RangeOrAnchor::Range(LineRange::from(4..10))
+                RangeOrAnchor::Range(LineRange::from(4..10)),
+                Default::default(),
             )
         );
     }
@@ -1171,7 +1292,8 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary"),
-                RangeOrAnchor::Anchor("-5".to_string())
+                RangeOrAnchor::Anchor("-5".to_string()),
+                Default::default(),
             )
         );
     }
@@ -1183,7 +1305,8 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary"),
-                RangeOrAnchor::Anchor("-5.7".to_string())
+                RangeOrAnchor::Anchor("-5.7".to_string()),
+                Default::default(),
             )
         );
     }
@@ -1195,7 +1318,8 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary"),
-                RangeOrAnchor::Anchor("some-anchor".to_string())
+                RangeOrAnchor::Anchor("some-anchor".to_string()),
+                Default::default(),
             )
         );
     }
@@ -1207,7 +1331,8 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary"),
-                RangeOrAnchor::Range(LineRange::from(4..10))
+                RangeOrAnchor::Range(LineRange::from(4..10)),
+                Default::default(),
             )
         );
     }
@@ -1219,7 +1344,8 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary file name.md"),
-                RangeOrAnchor::Range(LineRange::from(RangeFull))
+                RangeOrAnchor::Range(LineRange::from(RangeFull)),
+                Default::default(),
             )
         );
     }
@@ -1231,7 +1357,29 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary file name.md"),
-                RangeOrAnchor::Range(LineRange::from(4..10))
+                RangeOrAnchor::Range(LineRange::from(4..10)),
+                Default::default(),
+            )
+        );
+    }
+
+    #[test]
+    fn parse_quoted_path_with_range_and_params() {
+        let link_type =
+            parse_include_path(r#""arbitrary file name.md":5:10 strip_start:4"#).unwrap();
+        assert_eq!(
+            link_type,
+            LinkType::Include(
+                PathBuf::from("arbitrary file name.md"),
+                RangeOrAnchor::Range(LineRange::from(4..10)),
+                #[allow(
+                    clippy::needless_update,
+                    reason = "Avoid broken test when add new parameters"
+                )]
+                IncludeLinksParams {
+                    strip_start: 4,
+                    ..Default::default()
+                },
             )
         );
     }
@@ -1243,7 +1391,8 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("arbitrary file name.md"),
-                RangeOrAnchor::Anchor("some-anchor".to_string())
+                RangeOrAnchor::Anchor("some-anchor".to_string()),
+                Default::default(),
             )
         );
     }
@@ -1255,7 +1404,8 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("file \"name\".md"),
-                RangeOrAnchor::Range(LineRange::from(RangeFull))
+                RangeOrAnchor::Range(LineRange::from(RangeFull)),
+                Default::default(),
             )
         );
     }
@@ -1267,7 +1417,8 @@ mod tests {
             link_type,
             LinkType::Include(
                 PathBuf::from("  spaces   "),
-                RangeOrAnchor::Range(LineRange::from(RangeFull))
+                RangeOrAnchor::Range(LineRange::from(RangeFull)),
+                Default::default(),
             )
         );
     }
@@ -1326,7 +1477,7 @@ mod tests {
             let inc = parse_include_path(input).unwrap();
             let rust = parse_rustdoc_include_path(input).unwrap();
             match (&inc, &rust) {
-                (LinkType::Include(p1, r1), LinkType::RustdocInclude(p2, r2)) => {
+                (LinkType::Include(p1, r1, _), LinkType::RustdocInclude(p2, r2, _)) => {
                     assert_eq!(p1, p2, "path mismatch for {input:?}");
                     assert_eq!(r1, r2, "range/anchor mismatch for {input:?}");
                 }
@@ -1365,14 +1516,16 @@ mod tests {
             parse_include_path("plain.md:1:5").unwrap(),
             LinkType::Include(
                 PathBuf::from("plain.md"),
-                RangeOrAnchor::Range(LineRange::from(0..5))
+                RangeOrAnchor::Range(LineRange::from(0..5)),
+                Default::default()
             )
         );
         assert_eq!(
             parse_rustdoc_include_path("plain.rs:1:5").unwrap(),
             LinkType::RustdocInclude(
                 PathBuf::from("plain.rs"),
-                RangeOrAnchor::Range(LineRange::from(0..5))
+                RangeOrAnchor::Range(LineRange::from(0..5)),
+                Default::default()
             )
         );
         match parse_playground_args("plain.rs editable no_run").unwrap() {

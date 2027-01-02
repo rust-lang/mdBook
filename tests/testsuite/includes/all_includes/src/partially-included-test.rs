@@ -4,4 +4,5 @@ fn some_function() {
 
 fn main() {
     some_function();
+    println!("some function called");
 }
